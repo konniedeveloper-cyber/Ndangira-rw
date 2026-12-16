@@ -51,13 +51,12 @@ const mapBaseMaps: Record<MapBaseMap, { url: string; options: Leaflet.TileLayerO
     },
   },
   terrain: {
-    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     options: {
       attribution:
-        'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
-      maxNativeZoom: 17,
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
-      subdomains: ["a", "b", "c"],
+      className: styles.greenTerrainTiles,
     },
   },
 };
@@ -1852,9 +1851,11 @@ export function Explorer() {
                         aria-label={`${t.viewPlace}: ${business.name}`}
                         onClick={() => setSelectedId(business.id)}
                       >
-                        <span className={styles.imageCategory}>                        {business.category === "Other"
-                          ? business.customCategory || t.categories.Other
-                          : t.categories[business.category]}</span>
+                        <span className={styles.imageCategory}>
+                          {business.category === "Other"
+                            ? business.customCategory || t.categories.Other
+                            : t.categories[business.category]}
+                        </span>
                       </button>
                       <button
                         className={`${styles.saveButton} ${savedIds.includes(business.id) ? styles.saved : ""}`}
@@ -2025,7 +2026,7 @@ export function Explorer() {
                       }}
                     >
                       <option value="streets">{t.streetLayer}</option>
-                      <option value="terrain">{t.terrainLayer}</option>
+                      <option value="terrain">{t.greenMapLayer}</option>
                     </select>
                   </label>
                   <button className={styles.mapLayerButton} onClick={() => setSelectedCity("All Rwanda")}>
@@ -2070,7 +2071,16 @@ export function Explorer() {
                             aria-label={`Select ${business.name} on the map`}
                             onClick={() => setSelectedId(business.id)}
                           >
-                            <Icon name={business.category === "Cafe" ? "coffee" : business.category === "Stay" ? "bed" : business.category === "Wellness" ? "sparkles" : business.category === "Essentials" ? "bag" : "food"} size={16} />
+                            <Icon
+                              name={
+                                business.category === "Cafe" ? "coffee" :
+                                business.category === "Stay" ? "bed" :
+                                business.category === "Wellness" ? "sparkles" :
+                                business.category === "Essentials" ? "bag" :
+                                business.category === "Other" ? "location" : "food"
+                              }
+                              size={16}
+                            />
                           </button>
                         ))
                       : filteredAssets.map((asset) => (
@@ -2098,6 +2108,19 @@ export function Explorer() {
                 </div>
               )}
               <div className={styles.mapControls}>
+                <button
+                  className={mapBaseMap === "terrain" ? styles.mapLayerControlActive : ""}
+                  type="button"
+                  aria-label={mapBaseMap === "terrain" ? t.streetLayer : t.greenMapLayer}
+                  aria-pressed={mapBaseMap === "terrain"}
+                  title={mapBaseMap === "terrain" ? t.streetLayer : t.greenMapLayer}
+                  disabled={!mapReady || mapError}
+                  onClick={() =>
+                    setMapBaseMap(mapBaseMap === "streets" ? "terrain" : "streets")
+                  }
+                >
+                  <Icon name="layers" size={16} />
+                </button>
                 <button aria-label={t.zoomIn} onClick={() => adjustMapZoom(1)}>+</button>
                 <button aria-label={t.zoomOut} onClick={() => adjustMapZoom(-1)}>−</button>
                 <button

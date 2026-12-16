@@ -54,7 +54,7 @@ type TranslationSet = {
   mapFailed: string;
   mapStyleLabel: string;
   streetLayer: string;
-  terrainLayer: string;
+  greenMapLayer: string;
   useMyLocation: string;
   stopUsingLocation: string;
   locatingYou: string;
@@ -243,7 +243,7 @@ export const translations: Record<Language, TranslationSet> = {
     mapFailed: "The live map couldn’t load. Check your connection and try again.",
     mapStyleLabel: "Map style",
     streetLayer: "Street map",
-    terrainLayer: "Terrain",
+    greenMapLayer: "Green map",
     useMyLocation: "Use my location",
     stopUsingLocation: "Stop using location",
     locatingYou: "Finding your location…",
@@ -454,7 +454,7 @@ export const translations: Record<Language, TranslationSet> = {
     mapFailed: "Ikarita ntiyafungutse. Reba interineti wongere ugerageze.",
     mapStyleLabel: "Uburyo bw'ikarita",
     streetLayer: "Ikarita isanzwe",
-    terrainLayer: "Imiterere y'ubutaka",
+    greenMapLayer: "Ikarita y'icyatsi",
     useMyLocation: "Koresha aho ndi",
     stopUsingLocation: "Hagarika gukoresha aho uri",
     locatingYou: "Turi gushakisha aho uri…",
