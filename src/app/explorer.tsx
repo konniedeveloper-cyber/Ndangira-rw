@@ -923,18 +923,28 @@ export function Explorer() {
     markers.current = [clusterGroup];
 
     if (userLocation) {
-      markers.current.push(
-        leaflet
-          .circleMarker([userLocation.lat, userLocation.lng], {
-            radius: 8,
-            color: "#ffffff",
-            weight: 3,
-            fillColor: "#4285f4",
-            fillOpacity: 1,
-          })
-          .bindTooltip(t.useMyLocation)
-          .addTo(map),
+      const locationIcon = leaflet.divIcon({
+        className: styles.osmMarkerWrapper,
+        html: `<span class="${styles.userLocationBadge}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><path d="M5 21a7 7 0 0 1 14 0" /></svg></span>`,
+        iconSize: [40, 40],
+        iconAnchor: [20, 20],
+      });
+      const locationMarker = leaflet.marker(
+        [userLocation.lat, userLocation.lng],
+        {
+          icon: locationIcon,
+          title: t.youAreHere,
+          alt: t.youAreHere,
+          zIndexOffset: 1000,
+        },
       );
+      locationMarker.bindTooltip(t.youAreHere, {
+        permanent: true,
+        direction: "top",
+        offset: [0, -18],
+        className: styles.userLocationTooltip,
+      });
+      markers.current.push(locationMarker.addTo(map));
     }
   }, [
     discoveryMode,
@@ -947,7 +957,7 @@ export function Explorer() {
     t.assetListings,
     t.categories,
     t.localPlaces,
-    t.useMyLocation,
+    t.youAreHere,
     userLocation,
   ]);
 
@@ -2164,11 +2174,17 @@ export function Explorer() {
                           </button>
                         ))}
                     {userLocation && (
-                      <span
-                        className={styles.userLocationPin}
+                      <div
+                        className={styles.userLocationFallback}
                         style={coordinatePosition(userLocation, selectedCity, userLocation)}
-                        aria-label="Your location"
-                      />
+                        role="img"
+                        aria-label={t.youAreHere}
+                      >
+                        <span className={styles.userLocationBadge} aria-hidden="true">
+                          <Icon name="user" size={15} />
+                        </span>
+                        <span className={styles.userLocationLabel}>{t.youAreHere}</span>
+                      </div>
                     )}
                     <div className={styles.mapCompass} aria-hidden="true">N<span>↑</span></div>
                     <div className={styles.mapAttribution}>{t.mapFailed}</div>

@@ -1637,16 +1637,87 @@
   box-shadow: 0 0 0 3px #e7f2e9;
 }
 
-.userLocationPin {
+.userLocationFallback {
   position: absolute;
   z-index: 3;
-  width: 16px;
-  height: 16px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.userLocationBadge {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
   border: 3px solid #fff;
   border-radius: 50%;
-  background: #4285f4;
-  box-shadow: 0 0 0 8px #4285f42b, 0 3px 8px #1f4e792e;
-  transform: translate(-50%, -50%);
+  background: #3883e5;
+  color: #fff;
+  box-shadow: 0 3px 9px #1f4e7940;
+  isolation: isolate;
+}
+
+.userLocationBadge::before {
+  position: absolute;
+  z-index: -1;
+  inset: -9px;
+  border: 2px solid #3883e580;
+  border-radius: 50%;
+  content: "";
+  animation: userLocationPulse 2.2s ease-out infinite;
+}
+
+.userLocationBadge svg {
+  position: relative;
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+}
+
+.userLocationLabel {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  border: 1px solid #d5e5f5;
+  border-radius: 999px;
+  background: #fff;
+  color: #285a91;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 9px;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px #1f4e791c;
+  transform: translateX(-50%);
+}
+
+.userLocationTooltip {
+  border: 1px solid #d5e5f5;
+  border-radius: 999px;
+  background: #fff;
+  color: #285a91;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 5px 9px;
+  box-shadow: 0 3px 10px #1f4e791c;
+}
+
+@keyframes userLocationPulse {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
 }
 
 .mapLayerButton {
@@ -3151,7 +3222,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .businessSkeletonBlock {
+  .businessSkeletonBlock,
+  .userLocationBadge::before {
     animation: none;
   }
 }
@@ -3189,6 +3261,13 @@
 
 .darkTheme .hero h1 {
   color: #edf5ee;
+}
+
+.darkTheme .userLocationLabel,
+.darkTheme .userLocationTooltip {
+  border-color: #3a5781;
+  background: #1d2b3d;
+  color: #e7f1ff;
 }
 
 .darkTheme .heroContent > p,
