@@ -95,7 +95,29 @@ function Icon({
   name,
   size = 18,
 }: {
-  name: "search" | "pin" | "bookmark" | "locate" | "layers" | "arrow" | "plus" | "close" | "coffee" | "bed" | "food" | "sparkles" | "bag" | "clock" | "star" | "phone" | "location" | "moon" | "sun" | "user" | "logout";
+  name:
+    | "search"
+    | "pin"
+    | "bookmark"
+    | "locate"
+    | "layers"
+    | "arrow"
+    | "plus"
+    | "close"
+    | "coffee"
+    | "bed"
+    | "food"
+    | "sparkles"
+    | "bag"
+    | "tag"
+    | "clock"
+    | "star"
+    | "phone"
+    | "location"
+    | "moon"
+    | "sun"
+    | "user"
+    | "logout";
   size?: number;
 }) {
   const common = {
@@ -137,6 +159,8 @@ function Icon({
       return <svg {...common}><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3ZM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1 1-2.5Z" /></svg>;
     case "bag":
       return <svg {...common}><path d="M5 8h14l1 12H4L5 8ZM9 8a3 3 0 0 1 6 0" /></svg>;
+    case "tag":
+      return <svg {...common}><path d="m20 13-7 7-11-11V2h7l11 11Z" /><circle cx="6.5" cy="6.5" r="1" /></svg>;
     case "clock":
       return <svg {...common}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
     case "star":
@@ -1525,14 +1549,53 @@ export function Explorer() {
               </button>
             </div>
             <div className={styles.heroArt} aria-hidden="true">
-              <div className={styles.heroSun} />
-              <div className={styles.heroHillBack} />
-              <div className={styles.heroHillFront} />
-              <div className={styles.heroPath} />
+              <svg
+                className={styles.heroMapGraphic}
+                viewBox="0 0 520 280"
+                preserveAspectRatio="xMidYMid slice"
+              >
+                <defs>
+                  <linearGradient id="hero-map-base" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#dce8d7" />
+                    <stop offset="1" stopColor="#a8c2a8" />
+                  </linearGradient>
+                  <pattern id="hero-map-grid" width="56" height="56" patternUnits="userSpaceOnUse">
+                    <path d="M56 0H0V56" fill="none" stroke="#fff" strokeOpacity=".16" />
+                  </pattern>
+                </defs>
+                <rect width="520" height="280" fill="url(#hero-map-base)" />
+                <path d="M0 0h520v90c-80-32-127 45-218 13S120 47 0 105V0Z" fill="#edf1df" />
+                <path d="M0 194c94-65 150-10 227-58s151-8 293-78v222H0v-86Z" fill="#bdd0b1" />
+                <path d="M0 245c113-75 166-17 248-51s162-18 272-92v178H0v-35Z" fill="#809f82" />
+                <rect width="520" height="280" fill="url(#hero-map-grid)" />
+                <g fill="none" stroke="#f7f8ed" strokeOpacity=".42" strokeWidth="1.5">
+                  <path d="M-30 50c55-33 113-29 153 4s82 27 119-5 84-37 124-9 87 28 171-12" />
+                  <path d="M-28 68c58-33 111-28 151 5s81 27 119-5 84-37 124-9 87 28 171-12" />
+                  <path d="M-25 87c58-33 112-28 152 5s81 27 119-5 84-37 124-9 87 28 171-12" />
+                  <path d="M-20 177c62-27 112-21 146 12s81 22 119-9 84-33 124-4 86 30 170-2" />
+                  <path d="M-18 195c62-27 112-21 146 12s81 22 119-9 84-33 124-4 86 30 170-2" />
+                </g>
+                <g fill="none" strokeLinecap="round">
+                  <path
+                    d="M-28 246c96-26 135-117 221-119s125 94 204 58 76-107 151-116"
+                    stroke="#d6c69d"
+                    strokeWidth="28"
+                  />
+                  <path
+                    d="M-28 246c96-26 135-117 221-119s125 94 204 58 76-107 151-116"
+                    stroke="#fbf4df"
+                    strokeWidth="18"
+                  />
+                  <path d="M86-20c30 61 24 96 5 142s-10 94 18 153" stroke="#f6f5e8" strokeOpacity=".78" strokeWidth="5" />
+                  <path d="M391-20c-31 50-30 96-3 134s36 78 13 150" stroke="#f6f5e8" strokeOpacity=".78" strokeWidth="5" />
+                </g>
+              </svg>
+              <span className={styles.heroMapBadge}>
+                <Icon name="pin" size={14} />
+                {t.allRwanda}
+              </span>
               <div className={styles.heroPin}><Icon name="pin" size={23} /></div>
-              <span className={styles.heroArtLabel}>Murakaza neza</span>
             </div>
-            <div className={styles.heroIndex}><span>01</span> / 03</div>
           </section>
 
           {navigation === "explore" && (
@@ -1644,12 +1707,13 @@ export function Explorer() {
               )}
             </form>
             <button
-              className={styles.useLocationButton}
+              className={`${styles.useLocationButton} ${userLocation ? styles.useLocationActive : ""}`}
               type="button"
+              aria-pressed={Boolean(userLocation)}
               onClick={toggleLocation}
               disabled={locationStatus === "requesting"}
             >
-              <Icon name="location" size={16} />
+              <Icon name="locate" size={17} />
               {locationStatus === "requesting"
                 ? t.locatingYou
                 : userLocation
@@ -1700,6 +1764,7 @@ export function Explorer() {
 
           <div className={styles.discoveryModeRow} role="group" aria-label={t.discoveryModeLabel}>
             <button
+              type="button"
               className={`${styles.discoveryModeButton} ${discoveryMode === "businesses" ? styles.discoveryModeActive : ""}`}
               onClick={() => {
                 setDiscoveryMode("businesses");
@@ -1707,9 +1772,11 @@ export function Explorer() {
               }}
               aria-pressed={discoveryMode === "businesses"}
             >
-              {t.businessesMode}
+              <Icon name="bag" size={17} />
+              <span>{t.businessesMode}</span>
             </button>
             <button
+              type="button"
               className={`${styles.discoveryModeButton} ${discoveryMode === "assets" ? styles.discoveryModeActive : ""}`}
               onClick={() => {
                 setDiscoveryMode("assets");
@@ -1717,7 +1784,8 @@ export function Explorer() {
               }}
               aria-pressed={discoveryMode === "assets"}
             >
-              {t.forSaleMode}
+              <Icon name="tag" size={17} />
+              <span>{t.forSaleMode}</span>
             </button>
             {discoveryMode === "assets" && (
               <button
@@ -2124,7 +2192,7 @@ export function Explorer() {
                 <button aria-label={t.zoomIn} onClick={() => adjustMapZoom(1)}>+</button>
                 <button aria-label={t.zoomOut} onClick={() => adjustMapZoom(-1)}>−</button>
                 <button
-                  className={userLocation ? styles.mapLocationControlActive : ""}
+                  className={`${styles.mapLocateControl} ${userLocation ? styles.mapLocationControlActive : ""}`}
                   type="button"
                   aria-label={
                     locationStatus === "requesting"

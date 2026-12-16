@@ -465,18 +465,19 @@
 .hero {
   position: relative;
   display: flex;
-  min-height: 226px;
+  min-height: 248px;
   overflow: hidden;
   align-items: center;
   border-radius: 15px;
-  background: #f2f3e8;
-  padding: 25px 4.4%;
+  background: linear-gradient(110deg, #f3f5eb 0 53%, #e8efe3 53% 100%);
+  padding: 28px 4.4%;
 }
 
 .heroContent {
   position: relative;
   z-index: 1;
-  width: 56%;
+  width: 54%;
+  max-width: 620px;
 }
 
 .heroEyebrow,
@@ -490,21 +491,30 @@
   letter-spacing: 1.15px;
 }
 
+.heroEyebrow {
+  width: fit-content;
+  border: 1px solid #e2e8d9;
+  border-radius: 999px;
+  background: #ffffffa6;
+  font-size: 9px;
+  padding: 6px 9px;
+}
+
 .heroEyebrow span {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #d29d58;
 }
 
 .hero h1 {
-  margin: 11px 0 8px;
+  margin: 13px 0 10px;
   color: #23332c;
   font-family: var(--font-dm-sans), sans-serif;
-  font-size: clamp(29px, 3.2vw, 42px);
+  font-size: clamp(31px, 3.3vw, 44px);
   font-weight: 590;
-  letter-spacing: -2.25px;
-  line-height: 1.08;
+  letter-spacing: -1.9px;
+  line-height: 1.04;
 }
 
 .hero h1 span {
@@ -513,130 +523,96 @@
 }
 
 .heroContent > p {
-  max-width: 385px;
+  max-width: 390px;
   margin: 0;
-  color: #768178;
+  color: #6d7b70;
   font-size: 12px;
-  line-height: 1.7;
+  line-height: 1.65;
 }
 
 .heroLink {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 9px;
+  margin-top: 20px;
   border: 0;
-  background: transparent;
-  color: var(--green);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #176c55, #238365);
+  color: #fff;
   cursor: pointer;
   font: inherit;
   font-size: 11px;
-  font-weight: 700;
-  padding: 0;
+  font-weight: 720;
+  padding: 10px 14px;
+  box-shadow: 0 5px 13px #176c5526, inset 0 1px 0 #ffffff30;
+  transition: background 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.heroLink:hover {
+  background: linear-gradient(135deg, #124e40, #176c55);
+  box-shadow: 0 7px 16px #176c5538, inset 0 1px 0 #ffffff30;
+  transform: translateY(-1px);
+}
+
+.heroLink:focus-visible {
+  outline: 3px solid #b8dfc3;
+  outline-offset: 3px;
 }
 
 .heroArt {
   position: absolute;
   top: 0;
   right: 0;
-  width: 47%;
+  width: 49%;
   height: 100%;
   overflow: hidden;
+  background: #dce8d7;
+  clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%);
 }
 
-.heroSun {
+.heroMapGraphic {
   position: absolute;
-  top: 25px;
-  right: 20%;
-  width: 89px;
-  height: 89px;
-  border-radius: 50%;
-  background: #ebd7a2;
-  opacity: 0.85;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.heroHillBack,
-.heroHillFront {
+.heroMapBadge {
   position: absolute;
-  right: -5%;
-  bottom: -41%;
-  width: 111%;
-  height: 82%;
-  border-radius: 50% 50% 0 0;
-  background: #c0d0a8;
-  transform: rotate(-8deg);
-}
-
-.heroHillBack {
-  right: 32%;
-  bottom: -34%;
-  width: 93%;
-  height: 76%;
-  background: #d4dfbd;
-  transform: rotate(12deg);
-}
-
-.heroHillFront {
-  bottom: -56%;
-  height: 101%;
-  background: #77957a;
-  transform: rotate(-3deg);
-}
-
-.heroPath {
-  position: absolute;
-  right: 23%;
-  bottom: -30%;
-  width: 88px;
-  height: 175px;
-  border: 12px solid #f4e3bf;
-  border-bottom: 0;
-  border-radius: 53% 53% 0 0;
-  transform: rotate(23deg);
-  opacity: 0.88;
+  top: 20px;
+  right: 22px;
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #ffffffe0;
+  color: #315744;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 11px;
+  box-shadow: 0 5px 14px #2c543a16;
 }
 
 .heroPin {
   position: absolute;
-  top: 40%;
-  right: 43%;
+  top: 43%;
+  right: 38%;
   display: grid;
-  width: 39px;
-  height: 39px;
+  width: 48px;
+  height: 48px;
   place-items: center;
-  border: 4px solid #fffdf6;
+  border: 4px solid #fff;
   border-radius: 50% 50% 50% 5px;
-  background: var(--green);
+  background: linear-gradient(145deg, #238365, #124e40);
   color: white;
-  box-shadow: 0 5px 16px #2c543a35;
+  box-shadow: 0 8px 20px #204a3540, 0 0 0 6px #ffffff3d;
   transform: rotate(-45deg);
 }
 
 .heroPin svg {
   transform: rotate(45deg);
-}
-
-.heroArtLabel {
-  position: absolute;
-  right: 13%;
-  bottom: 20%;
-  color: #f8f6e8;
-  font-size: 9px;
-  letter-spacing: 0.4px;
-  transform: rotate(-4deg);
-}
-
-.heroIndex {
-  position: absolute;
-  right: 24px;
-  bottom: 15px;
-  color: #96a18b;
-  font-size: 9px;
-}
-
-.heroIndex span {
-  color: #536747;
-  font-weight: 750;
 }
 
 .directoryStats {
@@ -883,25 +859,40 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border: 1px solid #dfe8df;
-  border-radius: 9px;
-  background: #fff;
-  color: var(--green);
+  border: 1px solid #176c55;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #176c55, #238365);
+  color: #fff;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
-  font-weight: 650;
-  padding: 0 13px;
+  font-size: 12px;
+  font-weight: 720;
+  padding: 0 15px;
   white-space: nowrap;
+  box-shadow: 0 5px 13px #176c5526, inset 0 1px 0 #ffffff30;
+  transition: background 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 .useLocationButton:hover {
-  background: #f3f8f3;
+  background: linear-gradient(135deg, #124e40, #176c55);
+  box-shadow: 0 7px 16px #176c5538, inset 0 1px 0 #ffffff30;
+  transform: translateY(-1px);
+}
+
+.useLocationButton:focus-visible,
+.discoveryModeButton:focus-visible {
+  outline: 3px solid #b8dfc3;
+  outline-offset: 2px;
+}
+
+.useLocationActive {
+  box-shadow: 0 0 0 3px #dcefe1, 0 6px 15px #176c5530, inset 0 1px 0 #ffffff30;
 }
 
 .useLocationButton:disabled {
   cursor: wait;
   opacity: 0.7;
+  transform: none;
 }
 
 .nearbyRadiusBadge {
@@ -1011,28 +1002,57 @@
 
 .discoveryModeButton {
   display: inline-flex;
-  min-height: 31px;
+  min-width: 132px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 18px;
-  background: transparent;
-  color: #78847c;
+  gap: 9px;
+  border: 1px solid #dbe7dc;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fff, #f8fbf8);
+  color: #45574b;
   cursor: pointer;
   font: inherit;
-  font-size: 10px;
-  font-weight: 650;
-  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 720;
+  padding: 0 16px;
+  box-shadow: 0 3px 10px #29483110, inset 0 1px 0 #fff;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
 }
 
 .discoveryModeButton:hover {
+  border-color: #a9cdb4;
+  background: #f4faf5;
+  color: var(--green-dark);
+  box-shadow: 0 5px 13px #176c551a;
+  transform: translateY(-1px);
+}
+
+.discoveryModeButton svg {
+  flex: 0 0 auto;
   color: var(--green);
 }
 
 .discoveryModeActive {
-  border-color: #d7e8dc;
-  background: #edf5ef;
-  color: var(--green-dark);
+  border-color: #176c55;
+  background: linear-gradient(135deg, #176c55, #238365);
+  color: #fff;
+  box-shadow: 0 6px 15px #176c5530, inset 0 1px 0 #ffffff30;
+}
+
+.discoveryModeActive svg {
+  color: inherit;
+}
+
+.discoveryModeButton.discoveryModeActive:hover {
+  border-color: #124e40;
+  background: linear-gradient(135deg, #124e40, #176c55);
+  color: #fff;
 }
 
 .postAssetButton {
@@ -2012,6 +2032,21 @@
   opacity: 0.65;
 }
 
+.mapControls .mapLocateControl {
+  width: 35px;
+  height: 35px;
+  border-color: #176c55;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #176c55, #238365);
+  color: #fff;
+  box-shadow: 0 4px 11px #176c5533, inset 0 1px 0 #ffffff30;
+}
+
+.mapControls .mapLocateControl:hover {
+  background: linear-gradient(135deg, #124e40, #176c55);
+  color: #fff;
+}
+
 .mapControls .mapLocationControlActive,
 .mapControls .mapLayerControlActive {
   border-color: #c9dfd0;
@@ -2022,6 +2057,13 @@
 .mapControls .mapLocationControlActive:hover,
 .mapControls .mapLayerControlActive:hover {
   background: #deeee3;
+}
+
+.mapControls .mapLocateControl.mapLocationControlActive {
+  border-color: #124e40;
+  background: linear-gradient(135deg, #124e40, #176c55);
+  color: #fff;
+  box-shadow: 0 0 0 3px #dcefe1, 0 4px 11px #176c5533;
 }
 
 .mapPlaceCard {
@@ -2705,12 +2747,12 @@
   }
 
   .hero {
-    min-height: 220px;
+    min-height: 232px;
     padding: 23px 20px;
   }
 
   .heroContent {
-    width: 74%;
+    width: 76%;
   }
 
   .hero h1 {
@@ -2723,17 +2765,19 @@
   }
 
   .heroArt {
-    width: 58%;
-    opacity: 0.8;
+    width: 53%;
+    opacity: 0.42;
   }
 
-  .heroArtLabel,
-  .heroIndex {
+  .heroMapBadge {
     display: none;
   }
 
   .heroPin {
-    right: 27%;
+    top: 36%;
+    right: 20%;
+    width: 40px;
+    height: 40px;
   }
 
   .directoryStats {
@@ -2784,6 +2828,19 @@
   .useLocationButton {
     min-height: 40px;
     height: 40px;
+  }
+
+  .useLocationButton {
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+
+  .discoveryModeButton {
+    min-width: 0;
+    min-height: 42px;
+    gap: 7px;
+    padding: 0 13px;
   }
 
   .nearbyRadiusBadge {
@@ -2940,11 +2997,20 @@
   }
 
   .heroContent {
-    width: 82%;
+    width: 90%;
   }
 
   .heroArt {
-    width: 53%;
+    width: 48%;
+    opacity: 0.24;
+  }
+
+  .heroPin {
+    top: 34%;
+    right: 16%;
+    width: 36px;
+    height: 36px;
+    border-width: 3px;
   }
 
   .formRow,
@@ -3170,13 +3236,57 @@
 }
 
 .darkTheme .discoveryModeButton {
+  border-color: #35463a;
+  background: linear-gradient(180deg, #243128, #1d2921);
   color: #b1c0b5;
 }
 
 .darkTheme .discoveryModeActive {
-  border-color: #3a6048;
-  background: #244231;
-  color: #9cdbb2;
+  border-color: #4b9b6a;
+  background: linear-gradient(135deg, #215a3c, #28724d);
+  color: #f1fff4;
+  box-shadow: 0 6px 15px #0e3c2850, inset 0 1px 0 #ffffff24;
+}
+
+.darkTheme .discoveryModeButton:hover {
+  border-color: #52775d;
+  background: #293d30;
+  color: #e0eee2;
+}
+
+.darkTheme .discoveryModeActive:hover {
+  border-color: #4b9b6a;
+  background: linear-gradient(135deg, #215a3c, #28724d);
+  color: #f1fff4;
+}
+
+.darkTheme .useLocationButton {
+  border-color: #4b9b6a;
+  background: linear-gradient(135deg, #276d48, #1d563b);
+  color: #f1fff4;
+}
+
+.darkTheme .useLocationButton:hover,
+.darkTheme .useLocationActive {
+  background: linear-gradient(135deg, #1d563b, #174a32);
+  color: #f1fff4;
+}
+
+.darkTheme .useLocationActive {
+  box-shadow: 0 0 0 3px #294733, 0 6px 15px #0e3c2850;
+}
+
+.darkTheme .mapControls .mapLocateControl {
+  border-color: #4b9b6a;
+  background: linear-gradient(135deg, #276d48, #1d563b);
+  color: #f1fff4;
+}
+
+.darkTheme .mapControls .mapLocateControl:hover,
+.darkTheme .mapControls .mapLocateControl.mapLocationControlActive {
+  border-color: #4b9b6a;
+  background: linear-gradient(135deg, #1d563b, #174a32);
+  color: #f1fff4;
 }
 
 .darkTheme .postAssetButton {
@@ -3194,8 +3304,7 @@
   color: #d3ded5;
 }
 
-.darkTheme .locationSuggestions button:hover,
-.darkTheme .useLocationButton:hover {
+.darkTheme .locationSuggestions button:hover {
   background: #293d30;
 }
 
