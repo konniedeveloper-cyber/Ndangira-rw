@@ -1,4 +1,5 @@
 import type { BusinessAvatarId, BusinessCategory } from "./businesses";
+import type { AssetCategory } from "./assets";
 
 export type Language = "en" | "rw";
 
@@ -6,6 +7,11 @@ type TranslationSet = {
   brandTagline: string;
   discover: string;
   explorePlaces: string;
+  discoveryModeLabel: string;
+  businessesMode: string;
+  forSaleMode: string;
+  postAsset: string;
+  assetOwnerQuestion: string;
   savedPlaces: string;
   exploreByCity: string;
   addPlaceTip: string;
@@ -27,6 +33,8 @@ type TranslationSet = {
   chooseCity: string;
   allRwanda: string;
   loadingBusinesses: string;
+  loadingAssets: string;
+  assetCount: string;
   allPlacesCount: string;
   around: string;
   nearby: string;
@@ -67,6 +75,8 @@ type TranslationSet = {
   showing: string;
   localPlace: string;
   localPlaces: string;
+  assetListing: string;
+  assetListings: string;
   directoryStatsEyebrow: string;
   directoryStatsHeading: string;
   directoryStatsSubtitle: string;
@@ -76,6 +86,27 @@ type TranslationSet = {
   growCommunity: string;
   listingTitle: string;
   listingSubtitle: string;
+  assetCategoryLabels: Record<AssetCategory, string>;
+  otherCategoryLabel: string;
+  otherCategoryPlaceholder: string;
+  assetListingTitle: string;
+  assetListingSubtitle: string;
+  assetTitle: string;
+  assetDescription: string;
+  askingPrice: string;
+  sellerPhone: string;
+  assetPhoto: string;
+  assetPhotoHint: string;
+  publicPhoneConsent: string;
+  contactSeller: string;
+  noAssets: string;
+  allAssets: string;
+  postFirstAsset: string;
+  assetLocationTitle: string;
+  assetLocationHint: string;
+  assetLocationRequired: string;
+  assetLocationOutsideRwanda: string;
+  assetLocationAccuracy: string;
   businessName: string;
   category: string;
   city: string;
@@ -98,18 +129,29 @@ type TranslationSet = {
   businessImageTooLarge: string;
   businessImageInvalid: string;
   businessUploadTooLarge: string;
+  assetImageRequired: string;
+  assetImageTooLarge: string;
+  assetImageInvalid: string;
+  assetUploadTooLarge: string;
+  publicPhoneConsentRequired: string;
   rdbCertificate: string;
   rdbCertificateHint: string;
   rdbCertificateTooLarge: string;
   rdbCertificateInvalid: string;
   cancel: string;
   submitListing: string;
+  submitAssetListing: string;
   submitting: string;
+  submittingAsset: string;
   listingSuccess: string;
+  assetListingSuccess: string;
   businessSchemaError: string;
+  assetSchemaError: string;
   databaseSetupError: string;
   listingError: string;
   listingsError: string;
+  assetListingError: string;
+  assetListingsError: string;
   formValidationError: string;
   languageLabel: string;
   lightMode: string;
@@ -153,6 +195,11 @@ export const translations: Record<Language, TranslationSet> = {
     brandTagline: "find your way",
     discover: "Discover",
     explorePlaces: "Explore places",
+    discoveryModeLabel: "Browse listings",
+    businessesMode: "Businesses",
+    forSaleMode: "For sale",
+    postAsset: "Post an asset",
+    assetOwnerQuestion: "Have an asset to sell?",
     savedPlaces: "Saved places",
     exploreByCity: "EXPLORE BY CITY",
     addPlaceTip: "A good place starts with a good tip.",
@@ -175,6 +222,8 @@ export const translations: Record<Language, TranslationSet> = {
     chooseCity: "Choose a city",
     allRwanda: "All Rwanda",
     loadingBusinesses: "Loading businesses",
+    loadingAssets: "Loading assets for sale",
+    assetCount: "ASSETS",
     allPlacesCount: "PLACES",
     around: "Around",
     nearby: "Nearby",
@@ -215,6 +264,8 @@ export const translations: Record<Language, TranslationSet> = {
     showing: "Showing",
     localPlace: "local place",
     localPlaces: "local places",
+    assetListing: "asset listing",
+    assetListings: "asset listings",
     directoryStatsEyebrow: "A GROWING LOCAL DIRECTORY",
     directoryStatsHeading: "More places to discover.",
     directoryStatsSubtitle:
@@ -225,6 +276,31 @@ export const translations: Record<Language, TranslationSet> = {
     growCommunity: "GROW WITH YOUR COMMUNITY",
     listingTitle: "Put your place on the map.",
     listingSubtitle: "Help people nearby find the good things you do.",
+    assetCategoryLabels: {
+      Motorcycle: "Motorcycles",
+      Land: "Land",
+      Other: "Other asset",
+    },
+    otherCategoryLabel: "Specify the category",
+    otherCategoryPlaceholder: "e.g. Furniture, electronics, livestock",
+    assetListingTitle: "Put an asset up for sale.",
+    assetListingSubtitle: "Help nearby buyers find it with a photo and an exact map pin.",
+    assetTitle: "Listing title",
+    assetDescription: "Description",
+    askingPrice: "Asking price (RWF)",
+    sellerPhone: "Seller contact phone",
+    assetPhoto: "Asset photo (required)",
+    assetPhotoHint: "Upload a clear photo. JPG, PNG or WebP, up to 3 MB.",
+    publicPhoneConsent: "I agree to show my phone number publicly on this listing.",
+    contactSeller: "Contact seller",
+    noAssets: "No assets for sale yet",
+    allAssets: "All assets",
+    postFirstAsset: "Post the first asset",
+    assetLocationTitle: "Pin the asset's location",
+    assetLocationHint: "Click the map or drag the pin to the asset's exact location.",
+    assetLocationRequired: "Choose the asset's location on the map before publishing.",
+    assetLocationOutsideRwanda: "That point is outside Rwanda. Move the pin inside the country.",
+    assetLocationAccuracy: "GPS accuracy is about ±{meters} m. Adjust the pin to the asset's exact location if needed.",
     businessName: "Business name",
     category: "Category",
     city: "City",
@@ -258,18 +334,29 @@ export const translations: Record<Language, TranslationSet> = {
     businessImageTooLarge: "The business photo must be 3 MB or smaller.",
     businessImageInvalid: "Upload a valid JPG, PNG or WebP photo.",
     businessUploadTooLarge: "The photo and certificate together exceed the upload limit. Reduce the file sizes and try again.",
+    assetImageRequired: "Choose an asset photo before submitting your listing.",
+    assetImageTooLarge: "The asset photo must be 3 MB or smaller.",
+    assetImageInvalid: "Upload a valid JPG, PNG or WebP photo.",
+    assetUploadTooLarge: "The asset photo exceeds the upload limit. Reduce its size and try again.",
+    publicPhoneConsentRequired: "Agree to show your phone number publicly before publishing.",
     rdbCertificate: "RDB registration certificate (optional during development)",
     rdbCertificateHint: "PDF, JPG, PNG or WebP, up to 4 MB. Kept private and not shown on your public listing.",
     rdbCertificateTooLarge: "The RDB certificate must be 4 MB or smaller.",
     rdbCertificateInvalid: "Upload a valid PDF, JPG, PNG or WebP certificate.",
     cancel: "Cancel",
     submitListing: "Add my business",
+    submitAssetListing: "Publish asset",
     submitting: "Adding your place…",
+    submittingAsset: "Publishing asset…",
     listingSuccess: "Your business is now on the map. Thanks for being part of Ndangira!",
+    assetListingSuccess: "Your asset is now pinned in For sale. Buyers nearby can find it.",
     businessSchemaError: "The server is using an outdated business schema. Restart the development server and try again.",
+    assetSchemaError: "The server is using an outdated asset schema. Restart the development server and try again.",
     databaseSetupError: "You’re creating the database connection. Add MONGODB_URI when it’s ready to publish listings.",
     listingError: "Your listing could not be saved. Please try again.",
     listingsError: "Business listings could not be loaded.",
+    assetListingError: "Your asset listing could not be saved. Please try again.",
+    assetListingsError: "Asset listings could not be loaded.",
     formValidationError: "Check the required details and try again.",
     languageLabel: "Switch language to Kinyarwanda",
     lightMode: "Switch to light mode",
@@ -312,12 +399,18 @@ export const translations: Record<Language, TranslationSet> = {
       Stay: "Places to stay",
       Wellness: "Wellness",
       Essentials: "Essentials",
+      Other: "Other",
     },
   },
   rw: {
     brandTagline: "shaka aho ujya",
     discover: "Menya",
     explorePlaces: "Shakisha ahantu",
+    discoveryModeLabel: "Shakisha amatangazo",
+    businessesMode: "Ubucuruzi",
+    forSaleMode: "Ibigurishwa",
+    postAsset: "Shyiraho icyo ugurisha",
+    assetOwnerQuestion: "Ufite icyo ushaka kugurisha?",
     savedPlaces: "Ahantu wabitswe",
     exploreByCity: "SHAKISHA MU MIJYI",
     addPlaceTip: "Ahantu heza hatangirira ku nama nziza.",
@@ -340,6 +433,8 @@ export const translations: Record<Language, TranslationSet> = {
     chooseCity: "Hitamo umujyi",
     allRwanda: "Rwanda yose",
     loadingBusinesses: "Turimo gushaka ubucuruzi",
+    loadingAssets: "Turimo gushaka ibigurishwa",
+    assetCount: "IBIGURISHWA",
     allPlacesCount: "AHANTU",
     around: "Hafi ya",
     nearby: "Hafi",
@@ -380,6 +475,8 @@ export const translations: Record<Language, TranslationSet> = {
     showing: "Ahagaragara",
     localPlace: "ahantu ho mu gace",
     localPlaces: "ahantu ho mu gace",
+    assetListing: "igicuruzwa kigurishwa",
+    assetListings: "ibicuruzwa bigurishwa",
     directoryStatsEyebrow: "URUTONDE RW'AHANTU RUGENDA RWAGUKA",
     directoryStatsHeading: "Menya ahandi hantu hashya.",
     directoryStatsSubtitle:
@@ -390,6 +487,31 @@ export const translations: Record<Language, TranslationSet> = {
     growCommunity: "KURANA N'ABATURAGE",
     listingTitle: "Shyira ahantu hawe ku ikarita.",
     listingSubtitle: "Fasha abari hafi kumenya ibyo ukora neza.",
+    assetCategoryLabels: {
+      Motorcycle: "Amamoto",
+      Land: "Ubutaka",
+      Other: "Ikindi",
+    },
+    otherCategoryLabel: "Andika icyiciro",
+    otherCategoryPlaceholder: "Urugero: Ibikoresho byo mu nzu, ibikoresho by'ikoranabuhanga, amatungo",
+    assetListingTitle: "Shyira icyo ugurisha ku ikarita.",
+    assetListingSubtitle: "Fasha abaguzi bakwegereye kukibona ukoresheje ifoto n'aho kiri.",
+    assetTitle: "Izina ry'icyo ugurisha",
+    assetDescription: "Ibisobanuro",
+    askingPrice: "Igiciro usaba (RWF)",
+    sellerPhone: "Nimero ya telefone y'ugurisha",
+    assetPhoto: "Ifoto y'icyo ugurisha (irakenewe)",
+    assetPhotoHint: "Shyiraho ifoto igaragaza neza. JPG, PNG cyangwa WebP, kugeza kuri 3 MB.",
+    publicPhoneConsent: "Nemeye ko nimero yanjye ya telefone igaragara kuri iri tangazo.",
+    contactSeller: "Hamagara ugurisha",
+    noAssets: "Nta bicuruzwa biragurishwa",
+    allAssets: "Ibigurishwa byose",
+    postFirstAsset: "Shyiraho icyo ugurisha bwa mbere",
+    assetLocationTitle: "Shyira aho icyo ugurisha kiri ku ikarita",
+    assetLocationHint: "Kanda ku ikarita cyangwa ukurure akamenyetso ugashyire aho icyo ugurisha kiri.",
+    assetLocationRequired: "Shyira akamenyetso k'aho icyo ugurisha kiri mbere yo gutangaza.",
+    assetLocationOutsideRwanda: "Aho wahisemo si mu Rwanda. Himura akamenyetso ugashyire mu gihugu.",
+    assetLocationAccuracy: "Aho uri hagaragajwe neza hafi ya metero {meters}. Niba bikenewe, hindura akamenyetso ukagishyira aho icyo ugurisha kiri.",
     businessName: "Izina ry'ubucuruzi",
     category: "Icyiciro",
     city: "Umujyi",
@@ -423,18 +545,29 @@ export const translations: Record<Language, TranslationSet> = {
     businessImageTooLarge: "Ifoto y'ubucuruzi ntigomba kurenza 3 MB.",
     businessImageInvalid: "Shyiraho ifoto yemewe ya JPG, PNG cyangwa WebP.",
     businessUploadTooLarge: "Ifoto n'icyemezo birenze ingano yemewe. Gabanya dosiye wongere ugerageze.",
+    assetImageRequired: "Hitamo ifoto y'icyo ugurisha mbere yo kohereza.",
+    assetImageTooLarge: "Ifoto y'icyo ugurisha ntigomba kurenza 3 MB.",
+    assetImageInvalid: "Shyiraho ifoto yemewe ya JPG, PNG cyangwa WebP.",
+    assetUploadTooLarge: "Ifoto y'icyo ugurisha irenze ingano yemewe. Gabanya dosiye wongere ugerageze.",
+    publicPhoneConsentRequired: "Emera ko nimero yawe igaragara mbere yo gutangaza.",
     rdbCertificate: "Icyemezo cy'ubucuruzi cya RDB (ntikirakenewe ubu)",
     rdbCertificateHint: "PDF, JPG, PNG cyangwa WebP, kugeza kuri 4 MB. Kibikwa mu ibanga kandi ntikigaragara ku rutonde rusange.",
     rdbCertificateTooLarge: "Icyemezo cya RDB ntigomba kurenza 4 MB.",
     rdbCertificateInvalid: "Shyiramo icyemezo cya PDF, JPG, PNG cyangwa WebP cyemewe.",
     cancel: "Hagarika",
     submitListing: "Andikisha ubucuruzi",
+    submitAssetListing: "Tangaza icyo ugurisha",
     submitting: "Birimo kongerwaho…",
+    submittingAsset: "Birimo gutangazwa…",
     listingSuccess: "Ubucuruzi bwawe buri ku ikarita. Urakoze kuba uri kumwe na Ndangira!",
+    assetListingSuccess: "Icyo ugurisha cyashyizwe ku ikarita. Abaguzi bakwegereye bashobora kukibona.",
     businessSchemaError: "Seriveri iracyakoresha imiterere ishaje y'ubucuruzi. Ongera utangize porogaramu hanyuma wongere ugerageze.",
+    assetSchemaError: "Seriveri iracyakoresha imiterere ishaje y'ibicuruzwa. Ongera utangize porogaramu hanyuma wongere ugerageze.",
     databaseSetupError: "Urimo gutegura ububiko bw'amakuru. Ongeraho MONGODB_URI nibumara kwitegura kugira ngo utangaze ahantu.",
     listingError: "Ntibyashobotse kubika ubucuruzi. Ongera ugerageze.",
     listingsError: "Ntibyashobotse kubona ahantu handitswe.",
+    assetListingError: "Ntibyashobotse gutangaza icyo ugurisha. Ongera ugerageze.",
+    assetListingsError: "Ntibyashobotse kubona ibigurishwa.",
     formValidationError: "Reba amakuru asabwa wongere ugerageze.",
     languageLabel: "Hindura ururimi ujye mu Cyongereza",
     lightMode: "Koresha isura y'umucyo",
@@ -477,6 +610,7 @@ export const translations: Record<Language, TranslationSet> = {
       Stay: "Aho kurara",
       Wellness: "Ubuzima bwiza",
       Essentials: "Iby'ibanze",
+      Other: "Ibindi",
     },
   },
 };

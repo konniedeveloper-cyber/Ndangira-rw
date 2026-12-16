@@ -103,6 +103,7 @@ function serializeBusiness(business: {
   _id: unknown;
   name: string;
   category: BusinessCategory;
+  customCategory?: string;
   city: City;
   businessAvatarId?: BusinessAvatarId;
   neighborhood?: string;
@@ -119,6 +120,9 @@ function serializeBusiness(business: {
     id: String(business._id),
     name: business.name,
     category: business.category,
+    ...(business.category === "Other" && business.customCategory
+      ? { customCategory: business.customCategory }
+      : {}),
     city: business.city,
     businessAvatarId: isBusinessAvatarId(business.businessAvatarId)
       ? business.businessAvatarId
@@ -234,6 +238,7 @@ export async function POST(request: Request) {
       payload = {
         name: formData.get("name"),
         category: formData.get("category"),
+        customCategory: formData.get("customCategory"),
         city: formData.get("city"),
         description: formData.get("description"),
         phone: formData.get("phone"),
@@ -277,6 +282,7 @@ export async function POST(request: Request) {
   const hours = boundedText(payload.hours, 80);
   const price = boundedText(payload.price, 50);
   const category = payload.category;
+  const customCategory = boundedText(payload.customCategory, 60);
   const city = payload.city;
   const businessAvatarId = isBusinessAvatarId(payload.businessAvatarId)
     ? payload.businessAvatarId
@@ -290,6 +296,7 @@ export async function POST(request: Request) {
     !hours ||
     !price ||
     !isBusinessCategory(category) ||
+    (category === "Other" && !customCategory) ||
     !isCity(city) ||
     !isRwandaCoordinates(coordinates)
   ) {
@@ -304,6 +311,7 @@ export async function POST(request: Request) {
     const business = await BusinessModel.create({
       name,
       category,
+      ...(category === "Other" && customCategory ? { customCategory } : {}),
       city,
       businessAvatarId,
       description,

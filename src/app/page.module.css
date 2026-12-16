@@ -1001,6 +1001,62 @@
   font-weight: 450;
 }
 
+.discoveryModeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 14px 0 0;
+}
+
+.discoveryModeButton {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: transparent;
+  color: #78847c;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  padding: 0 12px;
+}
+
+.discoveryModeButton:hover {
+  color: var(--green);
+}
+
+.discoveryModeActive {
+  border-color: #d7e8dc;
+  background: #edf5ef;
+  color: var(--green-dark);
+}
+
+.postAssetButton {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-left: auto;
+  border: 1px solid #dfe8df;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  padding: 0 10px;
+}
+
+.postAssetButton:hover {
+  background: #f3f8f3;
+}
+
 .categoryRow {
   display: flex;
   flex-wrap: wrap;
@@ -1034,6 +1090,13 @@
   background: #edf5ef;
   color: var(--green-dark);
   font-weight: 650;
+}
+
+.assetCategoryEmoji {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  line-height: 1;
 }
 
 .errorNotice,
@@ -1345,6 +1408,17 @@
   stroke: #eab75d;
 }
 
+.assetPriceBadge {
+  max-width: 90px;
+  overflow: hidden;
+  flex: 0 0 auto;
+  color: #587d68;
+  font-size: 9px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .businessLocation {
   display: flex;
   gap: 6px;
@@ -1653,6 +1727,25 @@
   cursor: pointer;
   font-size: 20px;
   transition: scale 150ms ease, box-shadow 150ms ease;
+}
+
+.assetMapMarker {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #f1c96d;
+  box-shadow: 0 2px 8px #18352d66;
+  cursor: pointer;
+  font-size: 20px;
+  transition: scale 150ms ease, box-shadow 150ms ease;
+}
+
+.assetMapMarkerSelected {
+  scale: 1.14;
+  box-shadow: 0 0 0 3px #176c55, 0 2px 8px #18352d66;
 }
 
 .businessClusterMarker {
@@ -2157,6 +2250,24 @@
 .listingForm textarea {
   min-height: 62px;
   resize: vertical;
+}
+
+.listingForm label.publicPhoneConsentField {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #66736b;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.listingForm .publicPhoneConsentField input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+  flex: 0 0 auto;
+  margin: 1px 0 0;
+  accent-color: var(--green);
 }
 
 .formRow {
@@ -3052,6 +3163,22 @@
   color: #b1c0b5;
 }
 
+.darkTheme .discoveryModeButton {
+  color: #b1c0b5;
+}
+
+.darkTheme .discoveryModeActive {
+  border-color: #3a6048;
+  background: #244231;
+  color: #9cdbb2;
+}
+
+.darkTheme .postAssetButton {
+  border-color: #35463a;
+  background: #1d2921;
+  color: #c3d6c8;
+}
+
 .darkTheme .locationSearchLoading,
 .darkTheme .nearbyRadiusBadge {
   color: #a7b6aa;
@@ -3092,6 +3219,10 @@
 }
 
 .darkTheme .priceLabel {
+  color: #9fd1ad;
+}
+
+.darkTheme .assetPriceBadge {
   color: #9fd1ad;
 }
 
@@ -3175,6 +3306,10 @@
 }
 
 .darkTheme .listingForm label {
+  color: #bdcabe;
+}
+
+.darkTheme .listingForm label.publicPhoneConsentField {
   color: #bdcabe;
 }
 

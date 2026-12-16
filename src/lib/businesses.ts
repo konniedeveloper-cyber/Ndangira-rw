@@ -4,6 +4,7 @@ export const businessCategories = [
   "Stay",
   "Wellness",
   "Essentials",
+  "Other",
 ] as const;
 
 export type BusinessCategory = (typeof businessCategories)[number];
@@ -31,6 +32,7 @@ export type Business = {
   id: string;
   name: string;
   category: BusinessCategory;
+  customCategory?: string;
   city: City;
   businessAvatarId?: BusinessAvatarId;
   neighborhood?: string;

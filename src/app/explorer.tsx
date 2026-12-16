@@ -12,11 +12,19 @@ import {
   type BusinessCategory,
   type City,
 } from "@/lib/businesses";
+import {
+  assetCategories,
+  assetCategoryEmojis,
+  type AssetCategory,
+  type AssetListing,
+} from "@/lib/assets";
 import { translations, type Language } from "@/lib/translations";
 import styles from "./page.module.css";
 
 type CityFilter = City | "All Rwanda";
 type Navigation = "explore" | "saved";
+type DiscoveryMode = "businesses" | "assets";
+type ListingFormKind = "business" | "asset";
 type Theme = "light" | "dark";
 type MapBaseMap = "streets" | "terrain";
 type AuthMode = "login" | "signup";
@@ -157,7 +165,11 @@ function BrandMark() {
   );
 }
 
-function pinPosition(business: Business, city: CityFilter, origin?: Coordinate) {
+function pinPosition(
+  business: Pick<Business, "latitude" | "longitude">,
+  city: CityFilter,
+  origin?: Coordinate,
+) {
   const cityCenter = cityCenterFor(city) ?? cityCenters["All Rwanda"];
   const bounds = origin
     ? {
@@ -214,6 +226,14 @@ function cityName(city: CityFilter, language: Language) {
 
 function getBusinessAvatar(avatarId?: BusinessAvatarId) {
   return businessAvatars.find((avatar) => avatar.id === avatarId) ?? businessAvatars[0];
+}
+
+function isBusinessCategory(value: string): value is BusinessCategory {
+  return businessCategories.some((category) => category === value);
+}
+
+function isAssetCategory(value: string): value is AssetCategory {
+  return assetCategories.some((category) => category === value);
 }
 
 function BusinessAvatarPicker({
@@ -282,17 +302,26 @@ function isRwandaCoordinate(coordinate: Coordinate) {
 
 export function Explorer() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [assets, setAssets] = useState<AssetListing[]>([]);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<BusinessCategory | "All">("All");
+  const [activeAssetCategory, setActiveAssetCategory] = useState<AssetCategory | "All">("All");
+  const [businessCategory, setBusinessCategory] = useState<BusinessCategory>("Restaurant");
+  const [assetCategory, setAssetCategory] = useState<AssetCategory>("Motorcycle");
+  const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>("businesses");
   const [selectedCity, setSelectedCity] = useState<CityFilter>("All Rwanda");
   const [navigation, setNavigation] = useState<Navigation>("explore");
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [apiError, setApiError] = useState("");
+  const [assetApiError, setAssetApiError] = useState("");
   const [isBusinessesLoading, setIsBusinessesLoading] = useState(true);
+  const [isAssetsLoading, setIsAssetsLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [isListingOpen, setIsListingOpen] = useState(false);
+  const [listingFormKind, setListingFormKind] = useState<ListingFormKind>("business");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedAssetId, setSelectedAssetId] = useState("");
   const [businessPin, setBusinessPin] = useState<Coordinate | null>(null);
   const [businessPinAccuracy, setBusinessPinAccuracy] = useState<number | null>(null);
   const [businessAvatarId, setBusinessAvatarId] = useState<BusinessAvatarId>("ecommerce");
@@ -406,6 +435,40 @@ export function Explorer() {
       })
       .finally(() => {
         if (active) setIsBusinessesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/assets")
+      .then(async (response) => {
+        const data = (await response.json()) as {
+          assets?: AssetListing[];
+          error?: string;
+        };
+        if (!response.ok) {
+          throw new Error(data.error ?? "Asset listings could not be loaded.");
+        }
+        if (active && Array.isArray(data.assets)) {
+          setAssets(data.assets);
+          setSelectedAssetId(data.assets[0]?.id ?? "");
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Could not refresh asset listings.", error);
+        if (active) {
+          setAssetApiError(
+            error instanceof Error ? error.message : "Asset listings could not be loaded.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsAssetsLoading(false);
       });
 
     return () => {
@@ -539,7 +602,7 @@ export function Explorer() {
         });
       })
       .catch((error: unknown) => {
-        console.error("Business location map could not be initialized.", error);
+        console.error("Listing location map could not be initialized.", error);
         if (active) setBusinessPickerMapError(true);
       });
 
@@ -568,14 +631,17 @@ export function Explorer() {
     if (businessPinMarker.current) {
       businessPinMarker.current.setLatLng(position);
     } else {
+      const markerGlyph = listingFormKind === "asset" ? "A" : "B";
+      const markerTitle =
+        listingFormKind === "asset" ? t.assetLocationTitle : t.businessLocationTitle;
       const icon = leaflet.divIcon({
         className: styles.osmMarkerWrapper,
-        html: `<span class="${styles.osmBusinessMarker}"><span class="${styles.osmMarkerGlyph}">B</span></span>`,
+        html: `<span class="${styles.osmBusinessMarker}"><span class="${styles.osmMarkerGlyph}">${markerGlyph}</span></span>`,
         iconSize: [36, 36],
         iconAnchor: [18, 34],
       });
       const marker = leaflet
-        .marker(position, { icon, title: t.businessLocationTitle, draggable: true })
+        .marker(position, { icon, title: markerTitle, draggable: true })
         .addTo(map);
       marker.on("dragend", () => {
         const coordinate = marker.getLatLng();
@@ -599,6 +665,8 @@ export function Explorer() {
     businessPinAccuracy,
     businessPickerMapReady,
     isListingOpen,
+    listingFormKind,
+    t.assetLocationTitle,
     t.businessLocationTitle,
   ]);
 
@@ -611,7 +679,7 @@ export function Explorer() {
       const matchesSaved = navigation !== "saved" || savedIds.includes(business.id);
       const matchesQuery =
         !normalizedQuery ||
-        `${business.name} ${business.category} ${business.city} ${business.neighborhood ?? ""} ${business.description}`
+        `${business.name} ${business.category} ${business.customCategory ?? ""} ${business.city} ${business.neighborhood ?? ""} ${business.description}`
           .toLowerCase()
           .includes(normalizedQuery);
       return matchesCity && matchesCategory && matchesSaved && matchesQuery;
@@ -630,10 +698,50 @@ export function Explorer() {
       .map(({ business }) => business);
   }, [activeCategory, businesses, navigation, query, savedIds, selectedCity, userLocation]);
 
+  const filteredAssets = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    const matches = assets.filter((asset) => {
+      const matchesCity = selectedCity === "All Rwanda" || asset.city === selectedCity;
+      const matchesCategory =
+        activeAssetCategory === "All" || asset.category === activeAssetCategory;
+      const matchesSaved =
+        navigation !== "saved" || savedIds.includes(`asset:${asset.id}`);
+      const matchesQuery =
+        !normalizedQuery ||
+        `${asset.title} ${asset.category} ${asset.customCategory ?? ""} ${asset.city} ${asset.description}`
+          .toLowerCase()
+          .includes(normalizedQuery);
+      return matchesCity && matchesCategory && matchesSaved && matchesQuery;
+    });
+    if (!userLocation) return matches;
+    return matches
+      .map((asset) => ({
+        asset,
+        distance: distanceInKm(userLocation, {
+          lat: asset.latitude,
+          lng: asset.longitude,
+        }),
+      }))
+      .filter(({ distance }) => distance <= nearbyRadiusKm)
+      .sort((first, second) => first.distance - second.distance)
+      .map(({ asset }) => asset);
+  }, [
+    activeAssetCategory,
+    assets,
+    navigation,
+    query,
+    savedIds,
+    selectedCity,
+    userLocation,
+  ]);
+
   const availableCities = useMemo(
-    () => [...new Set(businesses.map((business) => business.city.trim()).filter(Boolean))]
+    () => [...new Set([
+      ...businesses.map((business) => business.city.trim()),
+      ...assets.map((asset) => asset.city.trim()),
+    ].filter(Boolean))]
       .sort((first, second) => first.localeCompare(second)),
-    [businesses],
+    [assets, businesses],
   );
   const directoryStats = useMemo(
     () => ({
@@ -641,7 +749,13 @@ export function Explorer() {
       cities: new Set(
         businesses.map((business) => business.city.trim().toLowerCase()).filter(Boolean),
       ).size,
-      categories: new Set(businesses.map((business) => business.category)).size,
+      categories: new Set(
+        businesses.map((business) =>
+          business.category === "Other"
+            ? business.customCategory?.trim().toLowerCase() || "other"
+            : business.category,
+        ),
+      ).size,
     }),
     [businesses],
   );
@@ -650,6 +764,28 @@ export function Explorer() {
     filteredBusinesses.find((business) => business.id === selectedId) ??
     filteredBusinesses[0] ??
     null;
+  const selectedAsset =
+    filteredAssets.find((asset) => asset.id === selectedAssetId) ??
+    filteredAssets[0] ??
+    null;
+  const activeListingCount =
+    discoveryMode === "businesses" ? filteredBusinesses.length : filteredAssets.length;
+  const isActiveListingsLoading =
+    discoveryMode === "businesses" ? isBusinessesLoading : isAssetsLoading;
+  const activeListingsError =
+    discoveryMode === "businesses" ? apiError : assetApiError;
+  const listingLocationTitle =
+    listingFormKind === "asset" ? t.assetLocationTitle : t.businessLocationTitle;
+  const listingLocationHint =
+    listingFormKind === "asset" ? t.assetLocationHint : t.businessLocationHint;
+  const listingLocationRequired =
+    listingFormKind === "asset" ? t.assetLocationRequired : t.businessLocationRequired;
+  const listingLocationOutsideRwanda =
+    listingFormKind === "asset"
+      ? t.assetLocationOutsideRwanda
+      : t.businessLocationOutsideRwanda;
+  const listingLocationAccuracy =
+    listingFormKind === "asset" ? t.assetLocationAccuracy : t.businessLocationAccuracy;
   const selectedBusinessAvatar = selectedBusiness
     ? getBusinessAvatar(selectedBusiness.businessAvatarId)
     : null;
@@ -676,7 +812,7 @@ export function Explorer() {
       iconCreateFunction: (cluster) =>
         leaflet.divIcon({
           className: styles.osmMarkerWrapper,
-          html: `<span class="${styles.businessClusterMarker}" title="${cluster.getChildCount()} ${t.localPlaces}">${cluster.getChildCount()}</span>`,
+          html: `<span class="${styles.businessClusterMarker}" title="${cluster.getChildCount()} ${discoveryMode === "businesses" ? t.localPlaces : t.assetListings}">${cluster.getChildCount()}</span>`,
           iconSize: [42, 42],
           iconAnchor: [21, 21],
         }),
@@ -684,42 +820,82 @@ export function Explorer() {
       showCoverageOnHover: false,
       spiderLegPolylineOptions: { color: "#176c55", opacity: 0.7, weight: 2 },
     });
-    const businessMarkers = filteredBusinesses.map((business) => {
-      const selectedClass =
-        selectedBusiness?.id === business.id ? styles.businessAvatarMarkerSelected : "";
-      const avatar = getBusinessAvatar(business.businessAvatarId);
-      const icon = leaflet.divIcon({
-        className: styles.osmMarkerWrapper,
-        html: `<span class="${styles.businessAvatarMarker} ${selectedClass}" style="background-color:${avatar.background}">${avatar.emoji}</span>`,
-        iconSize: [36, 36],
-        iconAnchor: [18, 18],
-      });
-      const marker = leaflet
-        .marker([business.latitude, business.longitude], {
-          icon,
-          title: business.name,
-          alt: `Select ${business.name} on the map`,
+    const placeMarkers = discoveryMode === "businesses"
+      ? filteredBusinesses.map((business) => {
+          const selectedClass =
+            selectedBusiness?.id === business.id ? styles.businessAvatarMarkerSelected : "";
+          const avatar = getBusinessAvatar(business.businessAvatarId);
+          const icon = leaflet.divIcon({
+            className: styles.osmMarkerWrapper,
+            html: `<span class="${styles.businessAvatarMarker} ${selectedClass}" style="background-color:${avatar.background}">${avatar.emoji}</span>`,
+            iconSize: [36, 36],
+            iconAnchor: [18, 18],
+          });
+          const marker = leaflet.marker([business.latitude, business.longitude], {
+            icon,
+            title: business.name,
+            alt: `Select ${business.name} on the map`,
+          });
+          const popup = document.createElement("div");
+          popup.className = styles.businessMapPopup;
+          const popupAvatar = document.createElement("span");
+          popupAvatar.className = styles.businessMapPopupAvatar;
+          popupAvatar.style.backgroundColor = avatar.background;
+          popupAvatar.textContent = avatar.emoji;
+          const popupDetails = document.createElement("span");
+          const popupName = document.createElement("strong");
+          popupName.textContent = business.name;
+          const popupLocation = document.createElement("span");
+          const categoryLabel = business.category === "Other"
+            ? business.customCategory || t.categories.Other
+            : t.categories[business.category];
+          popupLocation.textContent = `${categoryLabel} · ${
+            business.neighborhood
+              ? `${business.neighborhood}, ${business.city}`
+              : business.city
+          }`;
+          popupDetails.append(popupName, popupLocation);
+          popup.append(popupAvatar, popupDetails);
+          marker.bindPopup(popup);
+          marker.on("click", () => setSelectedId(business.id));
+          return marker;
+        })
+      : filteredAssets.map((asset) => {
+          const selectedClass =
+            selectedAsset?.id === asset.id ? styles.assetMapMarkerSelected : "";
+          const emoji = assetCategoryEmojis[asset.category];
+          const icon = leaflet.divIcon({
+            className: styles.osmMarkerWrapper,
+            html: `<span class="${styles.assetMapMarker} ${selectedClass}">${emoji}</span>`,
+            iconSize: [38, 38],
+            iconAnchor: [19, 19],
+          });
+          const marker = leaflet.marker([asset.latitude, asset.longitude], {
+            icon,
+            title: asset.title,
+            alt: `Select ${asset.title} on the map`,
+          });
+          const popup = document.createElement("div");
+          popup.className = styles.businessMapPopup;
+          const popupAvatar = document.createElement("span");
+          popupAvatar.className = styles.businessMapPopupAvatar;
+          popupAvatar.textContent = emoji;
+          const popupDetails = document.createElement("span");
+          const popupName = document.createElement("strong");
+          popupName.textContent = asset.title;
+          const popupLocation = document.createElement("span");
+          popupLocation.textContent = `${
+            asset.category === "Other"
+              ? asset.customCategory || t.assetCategoryLabels.Other
+              : t.assetCategoryLabels[asset.category]
+          } · ${asset.city} · ${asset.askingPrice}`;
+          popupDetails.append(popupName, popupLocation);
+          popup.append(popupAvatar, popupDetails);
+          marker.bindPopup(popup);
+          marker.on("click", () => setSelectedAssetId(asset.id));
+          return marker;
         });
-      const popup = document.createElement("div");
-      popup.className = styles.businessMapPopup;
-      const popupAvatar = document.createElement("span");
-      popupAvatar.className = styles.businessMapPopupAvatar;
-      popupAvatar.style.backgroundColor = avatar.background;
-      popupAvatar.textContent = avatar.emoji;
-      const popupDetails = document.createElement("span");
-      const popupName = document.createElement("strong");
-      popupName.textContent = business.name;
-      const popupLocation = document.createElement("span");
-      popupLocation.textContent = business.neighborhood
-        ? `${business.neighborhood}, ${business.city}`
-        : business.city;
-      popupDetails.append(popupName, popupLocation);
-      popup.append(popupAvatar, popupDetails);
-      marker.bindPopup(popup);
-      marker.on("click", () => setSelectedId(business.id));
-      return marker;
-    });
-    clusterGroup.addLayers(businessMarkers);
+    clusterGroup.addLayers(placeMarkers);
     clusterGroup.addTo(map);
     markers.current = [clusterGroup];
 
@@ -738,9 +914,15 @@ export function Explorer() {
       );
     }
   }, [
+    discoveryMode,
     filteredBusinesses,
+    filteredAssets,
     mapReady,
     selectedBusiness,
+    selectedAsset,
+    t.assetCategoryLabels,
+    t.assetListings,
+    t.categories,
     t.localPlaces,
     t.useMyLocation,
     userLocation,
@@ -790,10 +972,26 @@ export function Explorer() {
     if (message === "BUSINESS_IMAGE_TOO_LARGE") return t.businessImageTooLarge;
     if (message === "INVALID_BUSINESS_IMAGE") return t.businessImageInvalid;
     if (message === "BUSINESS_UPLOAD_TOO_LARGE") return t.businessUploadTooLarge;
+    if (message === "ASSET_IMAGE_REQUIRED") return t.assetImageRequired;
+    if (message === "ASSET_IMAGE_TOO_LARGE") return t.assetImageTooLarge;
+    if (message === "INVALID_ASSET_IMAGE") return t.assetImageInvalid;
+    if (message === "ASSET_UPLOAD_TOO_LARGE") return t.assetUploadTooLarge;
+    if (message === "PUBLIC_PHONE_CONSENT_REQUIRED") return t.publicPhoneConsentRequired;
     if (message === "RDB_CERTIFICATE_TOO_LARGE") return t.rdbCertificateTooLarge;
     if (message === "INVALID_RDB_CERTIFICATE") return t.rdbCertificateInvalid;
     if (message === "INVALID_BUSINESS_FORM") return t.formValidationError;
     if (message === "BUSINESS_SCHEMA_OUT_OF_DATE") return t.businessSchemaError;
+    if (message === "INVALID_ASSET_FORM" || message === "INVALID_ASSET_DETAILS") {
+      return t.formValidationError;
+    }
+    if (message === "ASSET_SCHEMA_OUT_OF_DATE") return t.assetSchemaError;
+    if (message === "ASSET_DATABASE_NOT_CONFIGURED") return t.databaseSetupError;
+    if (message === "Asset listing could not be saved. Check the MongoDB connection.") {
+      return t.assetListingError;
+    }
+    if (message === "Asset listings could not be loaded. Check the MongoDB connection.") {
+      return t.assetListingsError;
+    }
     if (message === "INVALID_SIGNUP" || message === "INVALID_LOGIN_INPUT") {
       return t.authValidationError;
     }
@@ -812,6 +1010,7 @@ export function Explorer() {
 
   function localizedNotice(message: string) {
     if (message === "success") return t.listingSuccess;
+    if (message === "ASSET_LISTING_SUCCESS") return t.assetListingSuccess;
     if (message === "LOGIN_SUCCESS") return t.loginSuccess;
     if (message === "SIGNUP_SUCCESS") return t.signupSuccess;
     if (message === "LOGOUT_SUCCESS") return t.logoutSuccess;
@@ -954,6 +1153,11 @@ export function Explorer() {
     mapInstance.current?.setView([business.latitude, business.longitude], 15);
   }
 
+  function focusAsset(asset: AssetListing) {
+    setSelectedAssetId(asset.id);
+    mapInstance.current?.setView([asset.latitude, asset.longitude], 15);
+  }
+
   function requestLocation() {
     locationSearchRequestId.current += 1;
     setIsLocationSearching(false);
@@ -1005,7 +1209,10 @@ export function Explorer() {
     setSelectedCity("All Rwanda");
   }
 
-  function openListingForm() {
+  function openListingForm(kind: ListingFormKind = "business") {
+    setListingFormKind(kind);
+    setBusinessCategory("Restaurant");
+    setAssetCategory("Motorcycle");
     businessPinRequestId.current += 1;
     setBusinessPin(null);
     setBusinessPinAccuracy(null);
@@ -1118,6 +1325,52 @@ export function Explorer() {
     }
   }
 
+  async function submitAssetListing(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!businessPin) {
+      setBusinessPinError("required");
+      return;
+    }
+    if (!isRwandaCoordinate(businessPin)) {
+      setBusinessPinError("outside-rwanda");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setNotice("");
+
+    const formData = new FormData(event.currentTarget);
+    formData.set("latitude", businessPin.lat.toString());
+    formData.set("longitude", businessPin.lng.toString());
+
+    try {
+      const response = await fetch("/api/assets", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await response.json()) as { asset?: AssetListing; error?: string };
+      if (!response.ok || !data.asset) {
+        throw new Error(data.error ?? "Your asset listing could not be saved.");
+      }
+
+      setAssets((current) => [data.asset!, ...current]);
+      setSelectedCity(data.asset.city);
+      setDiscoveryMode("assets");
+      setActiveAssetCategory("All");
+      setNavigation("explore");
+      setQuery("");
+      setSelectedAssetId(data.asset.id);
+      closeListingForm();
+      setNotice("ASSET_LISTING_SUCCESS");
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Your asset listing could not be saved.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <div className={`${styles.appShell} ${theme === "dark" ? styles.darkTheme : ""}`}>
       <aside className={styles.sidebar}>
@@ -1168,7 +1421,7 @@ export function Explorer() {
           <span className={styles.sidebarCardIcon}><Icon name="sparkles" size={17} /></span>
           <p>{t.addPlaceTip}</p>
           <span>{t.tipSubtitle}</span>
-          <button onClick={openListingForm}>
+          <button onClick={() => openListingForm("business")}>
             {t.addAPlace} <Icon name="arrow" size={15} />
           </button>
           <div className={styles.sidebarCardDecor} aria-hidden="true">✳</div>
@@ -1207,7 +1460,7 @@ export function Explorer() {
             >
               <Icon name={theme === "light" ? "moon" : "sun"} size={16} />
             </button>
-            <button className={styles.ownerButton} onClick={openListingForm}>
+            <button className={styles.ownerButton} onClick={() => openListingForm("business")}>
               <Icon name="plus" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
             </button>
             <button
@@ -1320,8 +1573,15 @@ export function Explorer() {
               <p className={styles.sectionEyebrow}>{navigation === "saved" ? t.shortlist : t.aLittleCloser}</p>
               <h2>{navigation === "saved" ? t.savedHeading : t.exploreHeading}</h2>
             </div>
-            <button className={styles.textButton} onClick={openListingForm}>
-              {t.ownerQuestion} <span>{t.addItHere} <Icon name="arrow" size={14} /></span>
+            <button
+              className={styles.textButton}
+              onClick={() => openListingForm(discoveryMode === "assets" ? "asset" : "business")}
+            >
+              {discoveryMode === "assets" ? t.assetOwnerQuestion : t.ownerQuestion}
+              <span>
+                {discoveryMode === "assets" ? t.postAsset : t.addItHere}
+                <Icon name="arrow" size={14} />
+              </span>
             </button>
           </div>
 
@@ -1439,48 +1699,109 @@ export function Explorer() {
             </label>
           </div>
 
-          <div className={styles.categoryRow} aria-label={t.category}>
-            {(["All", ...businessCategories] as (BusinessCategory | "All")[]).map((category) => {
-              const icon =
-                category === "Restaurant" ? "food" :
-                category === "Cafe" ? "coffee" :
-                category === "Stay" ? "bed" :
-                category === "Wellness" ? "sparkles" :
-                category === "Essentials" ? "bag" : "location";
-              return (
-                <button
-                  key={category}
-                  className={`${styles.categoryChip} ${activeCategory === category ? styles.categoryActive : ""}`}
-                  onClick={() => setActiveCategory(category)}
-                  aria-pressed={activeCategory === category}
-                >
-                  <Icon name={icon} size={16} />
-                  {t.categories[category]}
-                </button>
-              );
-            })}
+          <div className={styles.discoveryModeRow} role="group" aria-label={t.discoveryModeLabel}>
+            <button
+              className={`${styles.discoveryModeButton} ${discoveryMode === "businesses" ? styles.discoveryModeActive : ""}`}
+              onClick={() => {
+                setDiscoveryMode("businesses");
+                setNavigation("explore");
+              }}
+              aria-pressed={discoveryMode === "businesses"}
+            >
+              {t.businessesMode}
+            </button>
+            <button
+              className={`${styles.discoveryModeButton} ${discoveryMode === "assets" ? styles.discoveryModeActive : ""}`}
+              onClick={() => {
+                setDiscoveryMode("assets");
+                setNavigation("explore");
+              }}
+              aria-pressed={discoveryMode === "assets"}
+            >
+              {t.forSaleMode}
+            </button>
+            {discoveryMode === "assets" && (
+              <button
+                className={styles.postAssetButton}
+                onClick={() => openListingForm("asset")}
+              >
+                <Icon name="plus" size={14} />
+                {t.postAsset}
+              </button>
+            )}
           </div>
 
-          {apiError && <p className={styles.errorNotice}>{localizedError(apiError)}</p>}
+          {discoveryMode === "businesses" ? (
+            <div className={styles.categoryRow} aria-label={t.category}>
+              {(["All", ...businessCategories] as (BusinessCategory | "All")[]).map((category) => {
+                const icon =
+                  category === "Restaurant" ? "food" :
+                  category === "Cafe" ? "coffee" :
+                  category === "Stay" ? "bed" :
+                  category === "Wellness" ? "sparkles" :
+                  category === "Essentials" ? "bag" : "location";
+                return (
+                  <button
+                    key={category}
+                    className={`${styles.categoryChip} ${activeCategory === category ? styles.categoryActive : ""}`}
+                    onClick={() => setActiveCategory(category)}
+                    aria-pressed={activeCategory === category}
+                  >
+                    <Icon name={icon} size={16} />
+                    {t.categories[category]}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={styles.categoryRow} aria-label={t.category}>
+              {(["All", ...assetCategories] as (AssetCategory | "All")[]).map((category) => (
+                <button
+                  key={category}
+                  className={`${styles.categoryChip} ${activeAssetCategory === category ? styles.categoryActive : ""}`}
+                  onClick={() => setActiveAssetCategory(category)}
+                  aria-pressed={activeAssetCategory === category}
+                >
+                  {category === "All"
+                    ? <Icon name="location" size={16} />
+                    : <span className={styles.assetCategoryEmoji}>{assetCategoryEmojis[category]}</span>}
+                  {category === "All" ? t.allAssets : t.assetCategoryLabels[category]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {activeListingsError && (
+            <p className={styles.errorNotice}>{localizedError(activeListingsError)}</p>
+          )}
           {notice && <p className={styles.statusNotice} role="status">{localizedNotice(notice)}</p>}
 
-          <section className={styles.discoveryGrid} aria-label={t.mapPlaces}>
+          <section className={styles.discoveryGrid} aria-label={t.discoveryModeLabel}>
             <div className={styles.resultsPanel}>
               <div className={styles.resultsHeader}>
                 <div>
-                  <span>{filteredBusinesses.length.toString().padStart(2, "0")} {t.allPlacesCount}</span>
+                  <span>
+                    {activeListingCount.toString().padStart(2, "0")}{" "}
+                    {discoveryMode === "businesses" ? t.allPlacesCount : t.assetCount}
+                  </span>
                   <h3>{t.around} {resultsAreaName}</h3>
                 </div>
-                <button className={styles.sortButton} onClick={() => setActiveCategory("All")}>
+                <button
+                  className={styles.sortButton}
+                  onClick={() => {
+                    if (discoveryMode === "businesses") setActiveCategory("All");
+                    else setActiveAssetCategory("All");
+                  }}
+                >
                   {t.nearby} <span>⌄</span>
                 </button>
               </div>
-              <div className={styles.businessList} aria-busy={isBusinessesLoading}>
-                {isBusinessesLoading ? (
+              <div className={styles.businessList} aria-busy={isActiveListingsLoading}>
+                {isActiveListingsLoading ? (
                   <div
                     className={styles.businessSkeletonList}
                     role="status"
-                    aria-label={t.loadingBusinesses}
+                    aria-label={discoveryMode === "businesses" ? t.loadingBusinesses : t.loadingAssets}
                   >
                     {Array.from({ length: 3 }, (_, index) => (
                       <div className={styles.businessSkeletonCard} key={index} aria-hidden="true">
@@ -1498,14 +1819,25 @@ export function Explorer() {
                       </div>
                     ))}
                   </div>
-                ) : filteredBusinesses.length === 0 ? (
+                ) : activeListingCount === 0 ? (
                   <div className={styles.emptyState}>
                     <span><Icon name={navigation === "saved" ? "bookmark" : "search"} size={22} /></span>
-                    <h3>{navigation === "saved" ? t.nothingSaved : t.noPlaces}</h3>
+                    <h3>
+                      {navigation === "saved"
+                        ? t.nothingSaved
+                        : discoveryMode === "assets"
+                          ? t.noAssets
+                          : t.noPlaces}
+                    </h3>
                     <p>{navigation === "saved" ? t.tapToSave : t.tryAnotherSearch}</p>
                     {navigation === "saved" && <button onClick={() => setNavigation("explore")}>{t.explore} <Icon name="arrow" size={15} /></button>}
+                    {discoveryMode === "assets" && navigation !== "saved" && (
+                      <button onClick={() => openListingForm("asset")}>
+                        {t.postFirstAsset} <Icon name="arrow" size={15} />
+                      </button>
+                    )}
                   </div>
-                ) : (
+                ) : discoveryMode === "businesses" ? (
                   filteredBusinesses.map((business, index) => (
                     <article
                       key={business.id}
@@ -1520,7 +1852,9 @@ export function Explorer() {
                         aria-label={`${t.viewPlace}: ${business.name}`}
                         onClick={() => setSelectedId(business.id)}
                       >
-                        <span className={styles.imageCategory}>{t.categories[business.category]}</span>
+                        <span className={styles.imageCategory}>                        {business.category === "Other"
+                          ? business.customCategory || t.categories.Other
+                          : t.categories[business.category]}</span>
                       </button>
                       <button
                         className={`${styles.saveButton} ${savedIds.includes(business.id) ? styles.saved : ""}`}
@@ -1587,6 +1921,82 @@ export function Explorer() {
                       </div>
                     </article>
                   ))
+                ) : (
+                  filteredAssets.map((asset, index) => {
+                    const savedAssetId = `asset:${asset.id}`;
+                    return (
+                      <article
+                        key={asset.id}
+                        className={`${styles.businessCard} ${selectedAsset?.id === asset.id ? styles.businessSelected : ""}`}
+                        onClick={() => focusAsset(asset)}
+                      >
+                        <button
+                          className={`${styles.businessImage} ${styles[`photo${index % 5}`]}`}
+                          style={{ backgroundImage: `linear-gradient(180deg, transparent 40%, rgba(19,31,26,.34)), url("${asset.image}")` }}
+                          aria-label={`${t.viewPlace}: ${asset.title}`}
+                          onClick={() => focusAsset(asset)}
+                        >
+                          <span className={styles.imageCategory}>{t.forSaleMode}</span>
+                        </button>
+                        <button
+                          className={`${styles.saveButton} ${savedIds.includes(savedAssetId) ? styles.saved : ""}`}
+                          aria-label={`${savedIds.includes(savedAssetId) ? t.removeSaved : t.savePlace}: ${asset.title}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleSaved(savedAssetId);
+                          }}
+                        >
+                          <Icon name="bookmark" size={17} />
+                        </button>
+                        <div className={styles.businessInfo}>
+                          <div className={styles.businessTitleRow}>
+                            <span className={styles.businessAvatarChip} aria-hidden="true">
+                              {assetCategoryEmojis[asset.category]}
+                            </span>
+                            <h4>{asset.title}</h4>
+                            <span className={styles.assetPriceBadge}>{asset.askingPrice}</span>
+                          </div>
+                          <p className={styles.businessLocation}>
+                            {asset.category === "Other"
+                              ? asset.customCategory || t.assetCategoryLabels.Other
+                              : t.assetCategoryLabels[asset.category]}
+                            <span>·</span>
+                            {asset.city}
+                            {userLocation && (
+                              <>
+                                <span>·</span>
+                                {t.distanceAway.replace(
+                                  "{distance}",
+                                  distanceInKm(userLocation, {
+                                    lat: asset.latitude,
+                                    lng: asset.longitude,
+                                  }).toFixed(1),
+                                )}
+                              </>
+                            )}
+                          </p>
+                          <p className={styles.businessDescription}>{asset.description}</p>
+                          <div className={styles.cardActions}>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                focusAsset(asset);
+                              }}
+                            >
+                              <Icon name="pin" size={14} /> {t.showOnMap}
+                            </button>
+                            <a
+                              href={`tel:${asset.phone.replace(/\s/g, "")}`}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <Icon name="phone" size={13} /> {t.contactSeller}
+                            </a>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -1596,7 +2006,10 @@ export function Explorer() {
                 <div className={styles.mapHeading}>
                   <span className={styles.mapLiveDot} />
                   <strong>{mapReady ? t.exploreMap : t.mapPlaces}</strong>
-                  <span>{filteredBusinesses.length} {t.pins}</span>
+                  <span>
+                    {activeListingCount}{" "}
+                    {discoveryMode === "businesses" ? t.pins : t.assetListings}
+                  </span>
                 </div>
                 <div className={styles.mapHeaderActions}>
                   <label className={styles.mapStyleSelect}>
@@ -1621,9 +2034,16 @@ export function Explorer() {
                 </div>
               </div>
               {!mapError ? (
-                <div ref={mapElement} className={styles.leafletMap} aria-label={t.mapPlaces} />
+                <div
+                  ref={mapElement}
+                  className={styles.leafletMap}
+                  aria-label={discoveryMode === "assets" ? t.forSaleMode : t.mapPlaces}
+                />
               ) : (
-                <div className={styles.mapPreview} aria-label={t.mapPreview}>
+                <div
+                  className={styles.mapPreview}
+                  aria-label={discoveryMode === "assets" ? t.forSaleMode : t.mapPreview}
+                >
                   <div className={styles.mapContent} style={{ transform: `scale(${previewZoom})` }}>
                     <div className={styles.mapRoads} aria-hidden="true">
                       <span className={styles.roadOne} /><span className={styles.roadTwo} />
@@ -1640,18 +2060,31 @@ export function Explorer() {
                         <div className={styles.mapLabel} style={{ top: "78%", left: "67%" }}>{selectedMapLabels[3]}</div>
                       </>
                     )}
-                    {filteredBusinesses.map((business) => (
-                      <button
-                        key={business.id}
-                        className={`${styles.mapPin} ${selectedBusiness?.id === business.id ? styles.mapPinSelected : ""}`}
-                        style={pinPosition(business, selectedCity, userLocation ?? undefined)}
-                        title={business.name}
-                        aria-label={`Select ${business.name} on the map`}
-                        onClick={() => setSelectedId(business.id)}
-                      >
-                        <Icon name={business.category === "Cafe" ? "coffee" : business.category === "Stay" ? "bed" : business.category === "Wellness" ? "sparkles" : business.category === "Essentials" ? "bag" : "food"} size={16} />
-                      </button>
-                    ))}
+                    {discoveryMode === "businesses"
+                      ? filteredBusinesses.map((business) => (
+                          <button
+                            key={business.id}
+                            className={`${styles.mapPin} ${selectedBusiness?.id === business.id ? styles.mapPinSelected : ""}`}
+                            style={pinPosition(business, selectedCity, userLocation ?? undefined)}
+                            title={business.name}
+                            aria-label={`Select ${business.name} on the map`}
+                            onClick={() => setSelectedId(business.id)}
+                          >
+                            <Icon name={business.category === "Cafe" ? "coffee" : business.category === "Stay" ? "bed" : business.category === "Wellness" ? "sparkles" : business.category === "Essentials" ? "bag" : "food"} size={16} />
+                          </button>
+                        ))
+                      : filteredAssets.map((asset) => (
+                          <button
+                            key={asset.id}
+                            className={`${styles.mapPin} ${selectedAsset?.id === asset.id ? styles.mapPinSelected : ""}`}
+                            style={pinPosition(asset, selectedCity, userLocation ?? undefined)}
+                            title={`${asset.title} · ${asset.askingPrice}`}
+                            aria-label={`Select ${asset.title} on the map`}
+                            onClick={() => setSelectedAssetId(asset.id)}
+                          >
+                            {assetCategoryEmojis[asset.category]}
+                          </button>
+                        ))}
                     {userLocation && (
                       <span
                         className={styles.userLocationPin}
@@ -1686,44 +2119,82 @@ export function Explorer() {
                 </button>
                 <button
                   type="button"
-                  aria-label={`${t.showOnMap} ${selectedBusiness?.name ?? ""}`}
+                  aria-label={`${t.showOnMap} ${discoveryMode === "businesses" ? selectedBusiness?.name ?? "" : selectedAsset?.title ?? ""}`}
+                  disabled={discoveryMode === "businesses" ? !selectedBusiness : !selectedAsset}
                   onClick={() => {
-                    if (selectedBusiness) focusBusiness(selectedBusiness);
+                    if (discoveryMode === "businesses" && selectedBusiness) {
+                      focusBusiness(selectedBusiness);
+                    } else if (discoveryMode === "assets" && selectedAsset) {
+                      focusAsset(selectedAsset);
+                    }
                   }}
                 >
                   <Icon name="pin" size={16} />
                 </button>
               </div>
-              {selectedBusiness && (
-                <div className={styles.mapPlaceCard}>
-                  <span
-                    className={styles.mapPlaceAvatar}
-                    style={{
-                      backgroundColor: selectedBusinessAvatar?.background,
-                    }}
-                    aria-hidden="true"
-                  >
-                    {selectedBusinessAvatar?.emoji}
-                  </span>
-                  <div>
-                    <strong>{selectedBusiness.name}</strong>
-                    <span>
-                      {selectedBusiness.neighborhood
-                        ? `${selectedBusiness.neighborhood}, ${selectedBusiness.city}`
-                        : selectedBusiness.city}
-                    </span>
-                  </div>
-                  <button
-                    aria-label={`${t.showOnMap}: ${selectedBusiness.name}`}
-                    onClick={() => focusBusiness(selectedBusiness)}
-                  >
-                    <Icon name="pin" size={17} />
-                  </button>
-                </div>
-              )}
+              {discoveryMode === "businesses"
+                ? selectedBusiness && (
+                    <div className={styles.mapPlaceCard}>
+                      <span
+                        className={styles.mapPlaceAvatar}
+                        style={{
+                          backgroundColor: selectedBusinessAvatar?.background,
+                        }}
+                        aria-hidden="true"
+                      >
+                        {selectedBusinessAvatar?.emoji}
+                      </span>
+                      <div>
+                        <strong>{selectedBusiness.name}</strong>
+                        <span>
+                          {selectedBusiness.category === "Other"
+                            ? selectedBusiness.customCategory || t.categories.Other
+                            : t.categories[selectedBusiness.category]}
+                          {" · "}
+                          {selectedBusiness.neighborhood
+                            ? `${selectedBusiness.neighborhood}, ${selectedBusiness.city}`
+                            : selectedBusiness.city}
+                        </span>
+                      </div>
+                      <button
+                        aria-label={`${t.showOnMap}: ${selectedBusiness.name}`}
+                        onClick={() => focusBusiness(selectedBusiness)}
+                      >
+                        <Icon name="pin" size={17} />
+                      </button>
+                    </div>
+                  )
+                : selectedAsset && (
+                    <div className={styles.mapPlaceCard}>
+                      <span className={styles.mapPlaceAvatar} aria-hidden="true">
+                        {assetCategoryEmojis[selectedAsset.category]}
+                      </span>
+                      <div>
+                        <strong>{selectedAsset.title}</strong>
+                        <span>
+                          {selectedAsset.category === "Other"
+                            ? selectedAsset.customCategory || t.assetCategoryLabels.Other
+                            : t.assetCategoryLabels[selectedAsset.category]}
+                          {" · "}
+                          {selectedAsset.city} · {selectedAsset.askingPrice}
+                        </span>
+                      </div>
+                      <button
+                        aria-label={`${t.showOnMap}: ${selectedAsset.title}`}
+                        onClick={() => focusAsset(selectedAsset)}
+                      >
+                        <Icon name="pin" size={17} />
+                      </button>
+                    </div>
+                  )}
               <div className={styles.mapFooter}>
                 <span><span className={styles.mapFooterDot} /> {userLocation ? `${t.showing} ${resultsAreaName}` : selectedCity === "All Rwanda" ? t.acrossRwanda : `${t.showing} ${cityName(selectedCity, language)}`}</span>
-                <span>{filteredBusinesses.length} {filteredBusinesses.length === 1 ? t.localPlace : t.localPlaces}</span>
+                <span>
+                  {activeListingCount}{" "}
+                  {discoveryMode === "businesses"
+                    ? activeListingCount === 1 ? t.localPlace : t.localPlaces
+                    : activeListingCount === 1 ? t.assetListing : t.assetListings}
+                </span>
               </div>
             </div>
           </section>
@@ -1742,81 +2213,212 @@ export function Explorer() {
             <div className={styles.modalHeader}>
               <div>
                 <span className={styles.sectionEyebrow}>{t.growCommunity}</span>
-                <h2 id="listing-title">{t.listingTitle}</h2>
-                <p>{t.listingSubtitle}</p>
+                <h2 id="listing-title">
+                  {listingFormKind === "asset" ? t.assetListingTitle : t.listingTitle}
+                </h2>
+                <p>
+                  {listingFormKind === "asset" ? t.assetListingSubtitle : t.listingSubtitle}
+                </p>
               </div>
               <button className={styles.modalClose} aria-label={t.cancel} onClick={closeListingForm} disabled={isSubmitting}>
                 <Icon name="close" />
               </button>
             </div>
-            <form className={styles.listingForm} onSubmit={submitListing}>
-              <label>
-                {t.businessName}
-                <input name="name" required maxLength={100} placeholder={language === "en" ? "e.g. Umucyo Kitchen" : "Urugero: Umucyo Kitchen"} />
-              </label>
-              <div className={styles.formRow}>
-                <label>
-                  {t.category}
-                  <select name="category" required defaultValue="Restaurant">
-                    {businessCategories.map((category) => <option key={category} value={category}>{t.categories[category]}</option>)}
-                  </select>
-                </label>
-                <label>
-                  {t.city}
-                  <input
-                    name="city"
-                    required
-                    maxLength={80}
-                    placeholder={language === "en" ? "e.g. Rubavu" : "Urugero: Rubavu"}
+            <form
+              className={styles.listingForm}
+              onSubmit={listingFormKind === "asset" ? submitAssetListing : submitListing}
+            >
+              {listingFormKind === "asset" ? (
+                <>
+                  <label>
+                    {t.assetTitle}
+                    <input
+                      name="title"
+                      required
+                      maxLength={100}
+                      placeholder={language === "en" ? "e.g. Yamaha motorcycle, 2022" : "Urugero: Moto ya Yamaha, 2022"}
+                    />
+                  </label>
+                  <div className={styles.formRow}>
+                    <label>
+                      {t.category}
+                      <select
+                        name="category"
+                        required
+                        value={assetCategory}
+                        onChange={(event) => {
+                          if (isAssetCategory(event.target.value)) {
+                            setAssetCategory(event.target.value);
+                          }
+                        }}
+                      >
+                        {assetCategories.map((category) => (
+                          <option key={category} value={category}>
+                            {t.assetCategoryLabels[category]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {t.city}
+                      <input
+                        name="city"
+                        required
+                        maxLength={80}
+                        placeholder={language === "en" ? "e.g. Kigali" : "Urugero: Kigali"}
+                      />
+                    </label>
+                  </div>
+                  {assetCategory === "Other" && (
+                    <label>
+                      {t.otherCategoryLabel}
+                      <input
+                        name="customCategory"
+                        required
+                        maxLength={60}
+                        placeholder={t.otherCategoryPlaceholder}
+                      />
+                    </label>
+                  )}
+                  <label>
+                    {t.assetDescription}
+                    <textarea
+                      name="description"
+                      required
+                      maxLength={500}
+                      rows={3}
+                      placeholder={language === "en"
+                        ? "Share the condition and details buyers should know."
+                        : "Sobanura uko icyo ugurisha kimeze n'ibyo abaguzi bakwiye kumenya."}
+                    />
+                  </label>
+                  <div className={styles.formRow}>
+                    <label>
+                      {t.sellerPhone}
+                      <input
+                        name="phone"
+                        type="tel"
+                        required
+                        maxLength={30}
+                        placeholder="+250 7xx xxx xxx"
+                      />
+                    </label>
+                    <label>
+                      {t.askingPrice}
+                      <input
+                        name="askingPrice"
+                        required
+                        maxLength={50}
+                        placeholder="e.g. 2,500,000"
+                      />
+                    </label>
+                  </div>
+                  <label className={styles.businessImageField}>
+                    {t.assetPhoto}
+                    <input
+                      name="assetImage"
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      required
+                    />
+                    <span>{t.assetPhotoHint}</span>
+                  </label>
+                  <label className={styles.publicPhoneConsentField}>
+                    <input name="displayPhonePublicly" type="checkbox" required />
+                    <span>{t.publicPhoneConsent}</span>
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label>
+                    {t.businessName}
+                    <input name="name" required maxLength={100} placeholder={language === "en" ? "e.g. Umucyo Kitchen" : "Urugero: Umucyo Kitchen"} />
+                  </label>
+                  <div className={styles.formRow}>
+                    <label>
+                      {t.category}
+                      <select
+                        name="category"
+                        required
+                        value={businessCategory}
+                        onChange={(event) => {
+                          if (isBusinessCategory(event.target.value)) {
+                            setBusinessCategory(event.target.value);
+                          }
+                        }}
+                      >
+                        {businessCategories.map((category) => <option key={category} value={category}>{t.categories[category]}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      {t.city}
+                      <input
+                        name="city"
+                        required
+                        maxLength={80}
+                        placeholder={language === "en" ? "e.g. Rubavu" : "Urugero: Rubavu"}
+                      />
+                    </label>
+                  </div>
+                  {businessCategory === "Other" && (
+                    <label>
+                      {t.otherCategoryLabel}
+                      <input
+                        name="customCategory"
+                        required
+                        maxLength={60}
+                        placeholder={t.otherCategoryPlaceholder}
+                      />
+                    </label>
+                  )}
+                  <BusinessAvatarPicker
+                    selectedId={businessAvatarId}
+                    onSelect={setBusinessAvatarId}
+                    label={t.chooseBusinessAvatar}
+                    labels={t.businessAvatarLabels}
                   />
-                </label>
-              </div>
-              <BusinessAvatarPicker
-                selectedId={businessAvatarId}
-                onSelect={setBusinessAvatarId}
-                label={t.chooseBusinessAvatar}
-                labels={t.businessAvatarLabels}
-              />
-              <label>
-                {t.introduction}
-                <textarea name="description" required maxLength={300} rows={2} placeholder={language === "en" ? "What should people know about your place?" : "Abantu bakwiye kumenya iki kuri aha hantu?"} />
-              </label>
-              <div className={styles.formRow}>
-                <label>
-                  {t.phone}
-                  <input name="phone" type="tel" required maxLength={30} placeholder="+250 7xx xxx xxx" />
-                </label>
-                <label>
-                  {t.typicalPrice}
-                  <input name="price" required maxLength={50} placeholder={language === "en" ? "e.g. RWF 5k–10k" : "Urugero: RWF 5k–10k"} />
-                </label>
-              </div>
-              <label>
-                {t.openingHours}
-                <input name="hours" required maxLength={80} placeholder={language === "en" ? "e.g. Open until 9 PM" : "Urugero: Hafunga saa tatu z'ijoro"} />
-              </label>
-              <label className={styles.businessImageField}>
-                {t.businessImage}
-                <input
-                  name="businessImage"
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                  required
-                />
-                <span>{t.businessImageHint}</span>
-              </label>
-              <label className={styles.rdbCertificateField}>
-                {t.rdbCertificate}
-                <input
-                  name="rdbCertificate"
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                />
-                <span>{t.rdbCertificateHint}</span>
-              </label>
+                  <label>
+                    {t.introduction}
+                    <textarea name="description" required maxLength={300} rows={2} placeholder={language === "en" ? "What should people know about your place?" : "Abantu bakwiye kumenya iki kuri aha hantu?"} />
+                  </label>
+                  <div className={styles.formRow}>
+                    <label>
+                      {t.phone}
+                      <input name="phone" type="tel" required maxLength={30} placeholder="+250 7xx xxx xxx" />
+                    </label>
+                    <label>
+                      {t.typicalPrice}
+                      <input name="price" required maxLength={50} placeholder={language === "en" ? "e.g. RWF 5k–10k" : "Urugero: RWF 5k–10k"} />
+                    </label>
+                  </div>
+                  <label>
+                    {t.openingHours}
+                    <input name="hours" required maxLength={80} placeholder={language === "en" ? "e.g. Open until 9 PM" : "Urugero: Hafunga saa tatu z'ijoro"} />
+                  </label>
+                  <label className={styles.businessImageField}>
+                    {t.businessImage}
+                    <input
+                      name="businessImage"
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      required
+                    />
+                    <span>{t.businessImageHint}</span>
+                  </label>
+                  <label className={styles.rdbCertificateField}>
+                    {t.rdbCertificate}
+                    <input
+                      name="rdbCertificate"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                    />
+                    <span>{t.rdbCertificateHint}</span>
+                  </label>
+                </>
+              )}
               <div className={styles.businessLocationPicker}>
                 <div className={styles.businessLocationHeading}>
-                  <strong>{t.businessLocationTitle}</strong>
+                  <strong>{listingLocationTitle}</strong>
                   <button
                     className={styles.businessPinLocationButton}
                     type="button"
@@ -1827,12 +2429,12 @@ export function Explorer() {
                     {businessPinLocationStatus === "requesting" ? t.locatingYou : t.useMyLocation}
                   </button>
                 </div>
-                <p className={styles.formHint}>{t.businessLocationHint}</p>
+                <p className={styles.formHint}>{listingLocationHint}</p>
                 <div
                   ref={businessPickerMapElement}
                   className={styles.businessLocationMap}
                   role="region"
-                  aria-label={t.businessLocationTitle}
+                  aria-label={listingLocationTitle}
                 />
                 {businessPickerMapError && (
                   <p className={styles.formError} role="alert">{t.mapFailed}</p>
@@ -1843,7 +2445,7 @@ export function Explorer() {
                 </div>
                 {businessPinAccuracy !== null && (
                   <p className={styles.formHint}>
-                    {t.businessLocationAccuracy.replace(
+                    {listingLocationAccuracy.replace(
                       "{meters}",
                       Math.round(businessPinAccuracy).toString(),
                     )}
@@ -1852,8 +2454,8 @@ export function Explorer() {
                 {businessPinError && (
                   <p className={styles.formError} role="alert">
                     {businessPinError === "required"
-                      ? t.businessLocationRequired
-                      : t.businessLocationOutsideRwanda}
+                      ? listingLocationRequired
+                      : listingLocationOutsideRwanda}
                   </p>
                 )}
                 {businessPinLocationStatus === "denied" && (
@@ -1863,14 +2465,17 @@ export function Explorer() {
                   <p className={styles.formError} role="alert">{t.locationUnavailable}</p>
                 )}
                 {businessPinLocationStatus === "outside-rwanda" && !businessPinError && (
-                  <p className={styles.formError} role="alert">{t.businessLocationOutsideRwanda}</p>
+                  <p className={styles.formError} role="alert">{listingLocationOutsideRwanda}</p>
                 )}
               </div>
               {notice && notice !== "success" && <p className={styles.formError} role="alert">{localizedError(notice)}</p>}
               <div className={styles.formFooter}>
                 <button type="button" className={styles.cancelButton} onClick={closeListingForm} disabled={isSubmitting}>{t.cancel}</button>
                 <button type="submit" className={styles.submitButton} disabled={isSubmitting}>
-                  {isSubmitting ? t.submitting : t.submitListing} <Icon name="arrow" size={16} />
+                  {isSubmitting
+                    ? listingFormKind === "asset" ? t.submittingAsset : t.submitting
+                    : listingFormKind === "asset" ? t.submitAssetListing : t.submitListing}
+                  <Icon name="arrow" size={16} />
                 </button>
               </div>
             </form>

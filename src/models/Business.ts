@@ -1,6 +1,7 @@
 import { model, models, Schema, type Model } from "mongoose";
 import {
   businessAvatars,
+  businessCategories,
   type BusinessAvatarId,
   type BusinessCategory,
   type City,
@@ -11,6 +12,7 @@ export type BusinessImageMimeType = "image/jpeg" | "image/png" | "image/webp";
 export type BusinessRecord = {
   name: string;
   category: BusinessCategory;
+  customCategory?: string;
   city: City;
   businessAvatarId?: BusinessAvatarId;
   neighborhood?: string;
@@ -37,9 +39,10 @@ const businessSchema = new Schema<BusinessRecord>(
     name: { type: String, required: true, trim: true, maxlength: 100 },
     category: {
       type: String,
-      enum: ["Restaurant", "Cafe", "Stay", "Wellness", "Essentials"],
+      enum: businessCategories,
       required: true,
     },
+    customCategory: { type: String, trim: true, maxlength: 60 },
     city: { type: String, required: true, trim: true, maxlength: 80 },
     businessAvatarId: {
       type: String,
@@ -83,12 +86,16 @@ businessSchema.index({ location: "2dsphere" });
 
 const existingBusinessModel = models.Business as Model<BusinessRecord> | undefined;
 const existingAvatarEnum = existingBusinessModel?.schema.path("businessAvatarId")?.options.enum;
+const existingCategoryEnum = existingBusinessModel?.schema.path("category")?.options.enum;
 const hasOutdatedSchema =
   existingBusinessModel &&
   (existingBusinessModel.schema.path("city")?.options.enum !== undefined ||
     existingBusinessModel.schema.path("neighborhood")?.options.required === true ||
+    !existingBusinessModel.schema.path("customCategory") ||
     !existingBusinessModel.schema.path("businessImageData") ||
     !existingBusinessModel.schema.path("businessImageContentType") ||
+    !Array.isArray(existingCategoryEnum) ||
+    !businessCategories.every((category) => existingCategoryEnum.includes(category)) ||
     !Array.isArray(existingAvatarEnum) ||
     !businessAvatars.every((avatar) => existingAvatarEnum.includes(avatar.id)));
 
