@@ -1501,8 +1501,17 @@
   pointer-events: none;
 }
 
+.mapHeaderActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
 .mapHeading,
-.mapLayerButton {
+.mapLayerButton,
+.mapStyleSelect {
   display: inline-flex;
   min-height: 32px;
   align-items: center;
@@ -1553,6 +1562,30 @@
   font: inherit;
   font-size: 9px;
   pointer-events: auto;
+}
+
+.mapStyleSelect {
+  gap: 5px;
+  color: var(--green);
+  cursor: pointer;
+  font-size: 9px;
+  pointer-events: auto;
+}
+
+.mapStyleSelect select {
+  width: 82px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.mapStyleSelect select:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .leafletMap,
@@ -1875,6 +1908,21 @@
 
 .mapControls button:hover {
   color: var(--green);
+}
+
+.mapControls button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.mapControls .mapLocationControlActive {
+  border-color: #c9dfd0;
+  background: #eaf5ed;
+  color: var(--green-dark);
+}
+
+.mapControls .mapLocationControlActive:hover {
+  background: #deeee3;
 }
 
 .mapPlaceCard {
@@ -2480,6 +2528,25 @@
   .leafletMap {
     min-height: 550px;
   }
+
+  .mapHeaderActions {
+    gap: 4px;
+  }
+
+  .mapStyleSelect {
+    gap: 3px;
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+
+  .mapStyleSelect select {
+    width: 72px;
+  }
+
+  .mapLayerButton {
+    padding-right: 7px;
+    padding-left: 7px;
+  }
 }
 
 @media (max-width: 680px) {
@@ -3030,15 +3097,27 @@
 
 .darkTheme .mapHeading,
 .darkTheme .mapLayerButton,
+.darkTheme .mapStyleSelect,
 .darkTheme .mapControls button {
   border-color: #334238;
   background: #1d2921ed;
   color: #d5e1d8;
 }
 
+.darkTheme .mapControls .mapLocationControlActive {
+  border-color: #3a6048;
+  background: #244231;
+  color: #9cdbb2;
+}
+
 .darkTheme .mapHeading strong,
-.darkTheme .mapLayerButton {
+.darkTheme .mapLayerButton,
+.darkTheme .mapStyleSelect {
   color: #d5e1d8;
+}
+
+.darkTheme .mapStyleSelect select {
+  color: inherit;
 }
 
 .darkTheme .mapHeading > span:last-child {

@@ -44,7 +44,11 @@ type TranslationSet = {
   exploreMap: string;
   pins: string;
   mapFailed: string;
+  mapStyleLabel: string;
+  streetLayer: string;
+  terrainLayer: string;
   useMyLocation: string;
+  stopUsingLocation: string;
   locatingYou: string;
   locationDenied: string;
   locationUnavailable: string;
@@ -188,7 +192,11 @@ export const translations: Record<Language, TranslationSet> = {
     exploreMap: "Explore the map",
     pins: "pins",
     mapFailed: "The live map couldn’t load. Check your connection and try again.",
+    mapStyleLabel: "Map style",
+    streetLayer: "Street map",
+    terrainLayer: "Terrain",
     useMyLocation: "Use my location",
+    stopUsingLocation: "Stop using location",
     locatingYou: "Finding your location…",
     locationDenied: "Location access is off. You can still browse Rwanda.",
     locationUnavailable: "We couldn’t find your location. Try again or choose a city.",
@@ -349,7 +357,11 @@ export const translations: Record<Language, TranslationSet> = {
     exploreMap: "Shakisha ku ikarita",
     pins: "ahantu",
     mapFailed: "Ikarita ntiyafungutse. Reba interineti wongere ugerageze.",
+    mapStyleLabel: "Uburyo bw'ikarita",
+    streetLayer: "Ikarita isanzwe",
+    terrainLayer: "Imiterere y'ubutaka",
     useMyLocation: "Koresha aho ndi",
+    stopUsingLocation: "Hagarika gukoresha aho uri",
     locatingYou: "Turi gushakisha aho uri…",
     locationDenied: "Kwemerera aho uri byahagaritswe. Uracyashobora gushakisha mu Rwanda.",
     locationUnavailable: "Ntitugeze aho uri. Ongera ugerageze cyangwa uhitemo umujyi.",

@@ -18,6 +18,7 @@ import styles from "./page.module.css";
 type CityFilter = City | "All Rwanda";
 type Navigation = "explore" | "saved";
 type Theme = "light" | "dark";
+type MapBaseMap = "streets" | "terrain";
 type AuthMode = "login" | "signup";
 type AccountType = "personal" | "business";
 type AuthUser = {
@@ -32,6 +33,26 @@ type Coordinate = { lat: number; lng: number };
 type LocationSuggestion = { label: string; coordinate: Coordinate };
 
 const nearbyRadiusKm = 25;
+const mapBaseMaps: Record<MapBaseMap, { url: string; options: Leaflet.TileLayerOptions }> = {
+  streets: {
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    options: {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    },
+  },
+  terrain: {
+    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    options: {
+      attribution:
+        'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
+      maxNativeZoom: 17,
+      maxZoom: 19,
+      subdomains: ["a", "b", "c"],
+    },
+  },
+};
 
 function subscribeToPreferences(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -67,7 +88,7 @@ function Icon({
   name,
   size = 18,
 }: {
-  name: "search" | "pin" | "bookmark" | "arrow" | "plus" | "close" | "coffee" | "bed" | "food" | "sparkles" | "bag" | "clock" | "star" | "phone" | "location" | "moon" | "sun" | "user" | "logout";
+  name: "search" | "pin" | "bookmark" | "locate" | "layers" | "arrow" | "plus" | "close" | "coffee" | "bed" | "food" | "sparkles" | "bag" | "clock" | "star" | "phone" | "location" | "moon" | "sun" | "user" | "logout";
   size?: number;
 }) {
   const common = {
@@ -87,6 +108,10 @@ function Icon({
       return <svg {...common}><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.2 4.2" /></svg>;
     case "pin":
       return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+    case "locate":
+      return <svg {...common}><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="1.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>;
+    case "layers":
+      return <svg {...common}><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></svg>;
     case "bookmark":
       return <svg {...common}><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4V4.75Z" /></svg>;
     case "arrow":
@@ -292,6 +317,7 @@ export function Explorer() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
+  const [mapBaseMap, setMapBaseMap] = useState<MapBaseMap>("streets");
   const [locationStatus, setLocationStatus] = useState<
     "prompt" | "requesting" | "granted" | "denied" | "unavailable"
   >("prompt");
@@ -317,6 +343,7 @@ export function Explorer() {
   );
   const mapElement = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<Leaflet.Map | null>(null);
+  const baseMapLayer = useRef<Leaflet.TileLayer | null>(null);
   const leafletModule = useRef<typeof import("leaflet") | null>(null);
   const markerClusterGroupFactory = useRef<
     ((options?: Leaflet.MarkerClusterGroupOptions) => Leaflet.MarkerClusterGroup) | null
@@ -436,11 +463,6 @@ export function Explorer() {
           zoomControl: false,
           attributionControl: true,
         });
-        leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-          maxZoom: 19,
-        }).addTo(map);
         map.setView(
           [cityCenters["All Rwanda"].center.lat, cityCenters["All Rwanda"].center.lng],
           cityCenters["All Rwanda"].zoom,
@@ -463,11 +485,22 @@ export function Explorer() {
       initializedMap?.remove();
       if (mapInstance.current === initializedMap) {
         mapInstance.current = null;
+        baseMapLayer.current = null;
         leafletModule.current = null;
         markerClusterGroupFactory.current = null;
       }
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapInstance.current;
+    const leaflet = leafletModule.current;
+    if (!mapReady || !map || !leaflet) return;
+
+    baseMapLayer.current?.remove();
+    const source = mapBaseMaps[mapBaseMap];
+    baseMapLayer.current = leaflet.tileLayer(source.url, source.options).addTo(map);
+  }, [mapBaseMap, mapReady]);
 
   useEffect(() => {
     if (!isListingOpen) return;
@@ -481,7 +514,7 @@ export function Explorer() {
           zoomControl: true,
           attributionControl: true,
         });
-        leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        leaflet.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
           maxZoom: 19,
@@ -955,6 +988,23 @@ export function Explorer() {
     );
   }
 
+  function toggleLocation() {
+    if (!userLocation) {
+      requestLocation();
+      return;
+    }
+
+    locationSearchRequestId.current += 1;
+    setIsLocationSearching(false);
+    setUserLocation(null);
+    setLocationStatus("prompt");
+    setSelectedLocationLabel("");
+    setLocationQuery("");
+    setLocationSuggestions([]);
+    setLocationSearchError(null);
+    setSelectedCity("All Rwanda");
+  }
+
   function openListingForm() {
     businessPinRequestId.current += 1;
     setBusinessPin(null);
@@ -1337,11 +1387,15 @@ export function Explorer() {
             <button
               className={styles.useLocationButton}
               type="button"
-              onClick={requestLocation}
+              onClick={toggleLocation}
               disabled={locationStatus === "requesting"}
             >
               <Icon name="location" size={16} />
-              {locationStatus === "requesting" ? t.locatingYou : t.useMyLocation}
+              {locationStatus === "requesting"
+                ? t.locatingYou
+                : userLocation
+                  ? t.stopUsingLocation
+                  : t.useMyLocation}
             </button>
             {userLocation && (
               <span className={styles.nearbyRadiusBadge}>{t.nearbyRadiusLabel}</span>
@@ -1544,9 +1598,27 @@ export function Explorer() {
                   <strong>{mapReady ? t.exploreMap : t.mapPlaces}</strong>
                   <span>{filteredBusinesses.length} {t.pins}</span>
                 </div>
-                <button className={styles.mapLayerButton} onClick={() => setSelectedCity("All Rwanda")}>
-                  <Icon name="location" size={15} /> {cityName(selectedCity, language)}
-                </button>
+                <div className={styles.mapHeaderActions}>
+                  <label className={styles.mapStyleSelect}>
+                    <Icon name="layers" size={14} />
+                    <select
+                      aria-label={t.mapStyleLabel}
+                      value={mapBaseMap}
+                      disabled={!mapReady || mapError}
+                      onChange={(event) => {
+                        if (event.target.value === "streets" || event.target.value === "terrain") {
+                          setMapBaseMap(event.target.value);
+                        }
+                      }}
+                    >
+                      <option value="streets">{t.streetLayer}</option>
+                      <option value="terrain">{t.terrainLayer}</option>
+                    </select>
+                  </label>
+                  <button className={styles.mapLayerButton} onClick={() => setSelectedCity("All Rwanda")}>
+                    <Icon name="location" size={15} /> {cityName(selectedCity, language)}
+                  </button>
+                </div>
               </div>
               {!mapError ? (
                 <div ref={mapElement} className={styles.leafletMap} aria-label={t.mapPlaces} />
@@ -1596,6 +1668,24 @@ export function Explorer() {
                 <button aria-label={t.zoomIn} onClick={() => adjustMapZoom(1)}>+</button>
                 <button aria-label={t.zoomOut} onClick={() => adjustMapZoom(-1)}>−</button>
                 <button
+                  className={userLocation ? styles.mapLocationControlActive : ""}
+                  type="button"
+                  aria-label={
+                    locationStatus === "requesting"
+                      ? t.locatingYou
+                      : userLocation
+                        ? t.stopUsingLocation
+                        : t.useMyLocation
+                  }
+                  aria-pressed={Boolean(userLocation)}
+                  title={userLocation ? t.stopUsingLocation : t.useMyLocation}
+                  disabled={locationStatus === "requesting"}
+                  onClick={toggleLocation}
+                >
+                  <Icon name="locate" size={16} />
+                </button>
+                <button
+                  type="button"
                   aria-label={`${t.showOnMap} ${selectedBusiness?.name ?? ""}`}
                   onClick={() => {
                     if (selectedBusiness) focusBusiness(selectedBusiness);
