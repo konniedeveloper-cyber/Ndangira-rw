@@ -67,7 +67,7 @@ function Icon({
   name,
   size = 18,
 }: {
-  name: "search" | "pin" | "heart" | "arrow" | "plus" | "close" | "coffee" | "bed" | "food" | "sparkles" | "bag" | "clock" | "star" | "phone" | "location" | "moon" | "sun" | "user" | "logout";
+  name: "search" | "pin" | "bookmark" | "arrow" | "plus" | "close" | "coffee" | "bed" | "food" | "sparkles" | "bag" | "clock" | "star" | "phone" | "location" | "moon" | "sun" | "user" | "logout";
   size?: number;
 }) {
   const common = {
@@ -87,8 +87,8 @@ function Icon({
       return <svg {...common}><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.2 4.2" /></svg>;
     case "pin":
       return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
-    case "heart":
-      return <svg {...common}><path d="M20.8 8.8c0 5.2-8.8 10-8.8 10S3.2 14 3.2 8.8A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.8 2.7Z" /></svg>;
+    case "bookmark":
+      return <svg {...common}><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4V4.75Z" /></svg>;
     case "arrow":
       return <svg {...common}><path d="M5 12h14M13 5l7 7-7 7" /></svg>;
     case "plus":
@@ -318,6 +318,9 @@ export function Explorer() {
   const mapElement = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<Leaflet.Map | null>(null);
   const leafletModule = useRef<typeof import("leaflet") | null>(null);
+  const markerClusterGroupFactory = useRef<
+    ((options?: Leaflet.MarkerClusterGroupOptions) => Leaflet.MarkerClusterGroup) | null
+  >(null);
   const markers = useRef<Leaflet.Layer[]>([]);
   const businessPickerMapElement = useRef<HTMLDivElement>(null);
   const businessPickerMapInstance = useRef<Leaflet.Map | null>(null);
@@ -421,7 +424,13 @@ export function Explorer() {
     let active = true;
     let initializedMap: Leaflet.Map | null = null;
     import("leaflet")
-      .then((leaflet) => {
+      .then(async (importedLeaflet) => {
+        const browserWindow = window as Window & { L?: typeof import("leaflet") };
+        const leaflet: typeof import("leaflet") =
+          browserWindow.L ??
+          (Object.assign({}, importedLeaflet) as typeof import("leaflet"));
+        browserWindow.L = leaflet;
+        await import("leaflet.markercluster");
         if (!active || !mapElement.current) return;
         const map = leaflet.map(mapElement.current, {
           zoomControl: false,
@@ -437,6 +446,7 @@ export function Explorer() {
           cityCenters["All Rwanda"].zoom,
         );
         leafletModule.current = leaflet;
+        markerClusterGroupFactory.current = leaflet.markerClusterGroup;
         initializedMap = map;
         mapInstance.current = map;
         map.whenReady(() => {
@@ -454,6 +464,7 @@ export function Explorer() {
       if (mapInstance.current === initializedMap) {
         mapInstance.current = null;
         leafletModule.current = null;
+        markerClusterGroupFactory.current = null;
       }
     };
   }, []);
@@ -591,6 +602,16 @@ export function Explorer() {
       .sort((first, second) => first.localeCompare(second)),
     [businesses],
   );
+  const directoryStats = useMemo(
+    () => ({
+      businesses: businesses.length,
+      cities: new Set(
+        businesses.map((business) => business.city.trim().toLowerCase()).filter(Boolean),
+      ).size,
+      categories: new Set(businesses.map((business) => business.category)).size,
+    }),
+    [businesses],
+  );
 
   const selectedBusiness =
     filteredBusinesses.find((business) => business.id === selectedId) ??
@@ -613,10 +634,24 @@ export function Explorer() {
   useEffect(() => {
     const map = mapInstance.current;
     const leaflet = leafletModule.current;
-    if (!mapReady || !map || !leaflet) return;
+    const markerClusterGroup = markerClusterGroupFactory.current;
+    if (!mapReady || !map || !leaflet || !markerClusterGroup) return;
 
     markers.current.forEach((marker) => marker.remove());
-    markers.current = filteredBusinesses.map((business) => {
+    const clusterGroup = markerClusterGroup({
+      animate: false,
+      iconCreateFunction: (cluster) =>
+        leaflet.divIcon({
+          className: styles.osmMarkerWrapper,
+          html: `<span class="${styles.businessClusterMarker}" title="${cluster.getChildCount()} ${t.localPlaces}">${cluster.getChildCount()}</span>`,
+          iconSize: [42, 42],
+          iconAnchor: [21, 21],
+        }),
+      maxClusterRadius: 56,
+      showCoverageOnHover: false,
+      spiderLegPolylineOptions: { color: "#176c55", opacity: 0.7, weight: 2 },
+    });
+    const businessMarkers = filteredBusinesses.map((business) => {
       const selectedClass =
         selectedBusiness?.id === business.id ? styles.businessAvatarMarkerSelected : "";
       const avatar = getBusinessAvatar(business.businessAvatarId);
@@ -631,8 +666,7 @@ export function Explorer() {
           icon,
           title: business.name,
           alt: `Select ${business.name} on the map`,
-        })
-        .addTo(map);
+        });
       const popup = document.createElement("div");
       popup.className = styles.businessMapPopup;
       const popupAvatar = document.createElement("span");
@@ -652,6 +686,9 @@ export function Explorer() {
       marker.on("click", () => setSelectedId(business.id));
       return marker;
     });
+    clusterGroup.addLayers(businessMarkers);
+    clusterGroup.addTo(map);
+    markers.current = [clusterGroup];
 
     if (userLocation) {
       markers.current.push(
@@ -667,7 +704,14 @@ export function Explorer() {
           .addTo(map),
       );
     }
-  }, [filteredBusinesses, mapReady, selectedBusiness, t.useMyLocation, userLocation]);
+  }, [
+    filteredBusinesses,
+    mapReady,
+    selectedBusiness,
+    t.localPlaces,
+    t.useMyLocation,
+    userLocation,
+  ]);
 
   useEffect(() => {
     const map = mapInstance.current;
@@ -1030,7 +1074,7 @@ export function Explorer() {
         <Link className={styles.brand} href="/" aria-label="Ndangira home">
           <BrandMark />
           <span>
-            <strong>ndangira</strong>
+            <strong>NDANGIRA</strong>
             <small>{t.brandTagline}</small>
           </span>
         </Link>
@@ -1049,7 +1093,7 @@ export function Explorer() {
             className={`${styles.navItem} ${navigation === "saved" ? styles.navActive : ""}`}
             onClick={() => setNavigation("saved")}
           >
-            <Icon name="heart" />
+            <Icon name="bookmark" />
             <span>{t.savedPlaces}</span>
             {savedIds.length > 0 && <span className={styles.savedCount}>{savedIds.length}</span>}
           </button>
@@ -1100,7 +1144,7 @@ export function Explorer() {
               onClick={() => setNavigation(navigation === "saved" ? "explore" : "saved")}
               aria-label={t.savedPlaces}
             >
-              <Icon name="heart" size={15} />
+              <Icon name="bookmark" size={15} />
               <span>{t.savedPlaces}{savedIds.length > 0 ? ` (${savedIds.length})` : ""}</span>
             </button>
             <button className={styles.preferenceButton} onClick={toggleLanguage} aria-label={t.languageLabel}>
@@ -1188,6 +1232,38 @@ export function Explorer() {
             </div>
             <div className={styles.heroIndex}><span>01</span> / 03</div>
           </section>
+
+          {navigation === "explore" && (
+            <section
+              className={styles.directoryStats}
+              aria-label={t.directoryStatsHeading}
+              aria-busy={isBusinessesLoading}
+            >
+              <div className={styles.directoryStatsIntro}>
+                <span>{t.directoryStatsEyebrow}</span>
+                <h2>{t.directoryStatsHeading}</h2>
+                <p>{t.directoryStatsSubtitle}</p>
+              </div>
+              <div className={styles.directoryStatsMetric}>
+                <strong>
+                  {isBusinessesLoading ? "…" : apiError ? "—" : directoryStats.businesses.toLocaleString()}
+                </strong>
+                <span>{t.businessesPinnedStat}</span>
+              </div>
+              <div className={styles.directoryStatsMetric}>
+                <strong>
+                  {isBusinessesLoading ? "…" : apiError ? "—" : directoryStats.cities.toLocaleString()}
+                </strong>
+                <span>{t.citiesRepresentedStat}</span>
+              </div>
+              <div className={styles.directoryStatsMetric}>
+                <strong>
+                  {isBusinessesLoading ? "…" : apiError ? "—" : directoryStats.categories.toLocaleString()}
+                </strong>
+                <span>{t.categoriesRepresentedStat}</span>
+              </div>
+            </section>
+          )}
 
           <div className={styles.exploreHeading}>
             <div>
@@ -1370,7 +1446,7 @@ export function Explorer() {
                   </div>
                 ) : filteredBusinesses.length === 0 ? (
                   <div className={styles.emptyState}>
-                    <span><Icon name={navigation === "saved" ? "heart" : "search"} size={22} /></span>
+                    <span><Icon name={navigation === "saved" ? "bookmark" : "search"} size={22} /></span>
                     <h3>{navigation === "saved" ? t.nothingSaved : t.noPlaces}</h3>
                     <p>{navigation === "saved" ? t.tapToSave : t.tryAnotherSearch}</p>
                     {navigation === "saved" && <button onClick={() => setNavigation("explore")}>{t.explore} <Icon name="arrow" size={15} /></button>}
@@ -1400,7 +1476,7 @@ export function Explorer() {
                           toggleSaved(business.id);
                         }}
                       >
-                        <Icon name="heart" size={17} />
+                        <Icon name="bookmark" size={17} />
                       </button>
                       <div className={styles.businessInfo}>
                         <div className={styles.businessTitleRow}>

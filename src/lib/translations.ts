@@ -63,6 +63,12 @@ type TranslationSet = {
   showing: string;
   localPlace: string;
   localPlaces: string;
+  directoryStatsEyebrow: string;
+  directoryStatsHeading: string;
+  directoryStatsSubtitle: string;
+  businessesPinnedStat: string;
+  citiesRepresentedStat: string;
+  categoriesRepresentedStat: string;
   growCommunity: string;
   listingTitle: string;
   listingSubtitle: string;
@@ -170,7 +176,7 @@ export const translations: Record<Language, TranslationSet> = {
     nearby: "Nearby",
     nothingSaved: "Nothing saved just yet",
     noPlaces: "No places found",
-    tapToSave: "Tap the heart on a place to keep it close.",
+    tapToSave: "Use the bookmark on a place to keep it close.",
     tryAnotherSearch: "Try another search or choose a different city.",
     explore: "Explore places",
     viewPlace: "View on the map",
@@ -201,6 +207,13 @@ export const translations: Record<Language, TranslationSet> = {
     showing: "Showing",
     localPlace: "local place",
     localPlaces: "local places",
+    directoryStatsEyebrow: "A GROWING LOCAL DIRECTORY",
+    directoryStatsHeading: "More places to discover.",
+    directoryStatsSubtitle:
+      "Explore new spots, save favorites, and keep finding your way around Rwanda.",
+    businessesPinnedStat: "businesses pinned",
+    citiesRepresentedStat: "cities represented",
+    categoriesRepresentedStat: "categories represented",
     growCommunity: "GROW WITH YOUR COMMUNITY",
     listingTitle: "Put your place on the map.",
     listingSubtitle: "Help people nearby find the good things you do.",
@@ -324,7 +337,7 @@ export const translations: Record<Language, TranslationSet> = {
     nearby: "Hafi",
     nothingSaved: "Nta hantu urabika",
     noPlaces: "Nta hantu habonetse",
-    tapToSave: "Kanda umutima uri ku hantu kugira ngo uhafate.",
+    tapToSave: "Kanda akamenyetso ko kubika kugira ngo uhafate.",
     tryAnotherSearch: "Gerageza gushakisha ukundi cyangwa uhitemo undi mujyi.",
     explore: "Shakisha ahantu",
     viewPlace: "Reba ku ikarita",
@@ -355,6 +368,13 @@ export const translations: Record<Language, TranslationSet> = {
     showing: "Ahagaragara",
     localPlace: "ahantu ho mu gace",
     localPlaces: "ahantu ho mu gace",
+    directoryStatsEyebrow: "URUTONDE RW'AHANTU RUGENDA RWAGUKA",
+    directoryStatsHeading: "Menya ahandi hantu hashya.",
+    directoryStatsSubtitle:
+      "Shakisha ahantu hashya, ubike ukunda, ukomeze kumenya u Rwanda.",
+    businessesPinnedStat: "ubucuruzi ku ikarita",
+    citiesRepresentedStat: "imijyi irimo ubucuruzi",
+    categoriesRepresentedStat: "ibyiciro by'ubucuruzi",
     growCommunity: "KURANA N'ABATURAGE",
     listingTitle: "Shyira ahantu hawe ku ikarita.",
     listingSubtitle: "Fasha abari hafi kumenya ibyo ukora neza.",
