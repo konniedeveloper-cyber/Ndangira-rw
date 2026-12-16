@@ -3,9 +3,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import type * as Leaflet from "leaflet";
 import {
+  businessAvatars,
   businessCategories,
   type Business,
+  type BusinessAvatarId,
   type BusinessCategory,
   type City,
 } from "@/lib/businesses";
@@ -16,23 +19,19 @@ type CityFilter = City | "All Rwanda";
 type Navigation = "explore" | "saved";
 type Theme = "light" | "dark";
 type AuthMode = "login" | "signup";
-type AuthUser = { id: string; name: string; email: string };
+type AccountType = "personal" | "business";
+type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  accountType: AccountType;
+  businessAvatarId?: BusinessAvatarId;
+  otherBusinessType?: string;
+};
 type Coordinate = { lat: number; lng: number };
-type GoogleMap = {
-  setCenter: (center: Coordinate) => void;
-  setZoom: (zoom: number) => void;
-  getZoom: () => number;
-};
-type GoogleMarker = {
-  setMap: (map: GoogleMap | null) => void;
-  addListener: (event: "click", handler: () => void) => { remove: () => void };
-};
-type GoogleMapsApi = {
-  maps: {
-    Map: new (element: HTMLElement, options: Record<string, unknown>) => GoogleMap;
-    Marker: new (options: Record<string, unknown>) => GoogleMarker;
-  };
-};
+type LocationSuggestion = { label: string; coordinate: Coordinate };
+
+const nearbyRadiusKm = 25;
 
 function subscribeToPreferences(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -51,53 +50,18 @@ function getThemePreference(): Theme {
   return window.localStorage.getItem("ndangira-theme") === "dark" ? "dark" : "light";
 }
 
-declare global {
-  interface Window {
-    google?: GoogleMapsApi;
-  }
-}
-
-let googleMapsPromise: Promise<GoogleMapsApi> | null = null;
-
-function loadGoogleMaps(apiKey: string): Promise<GoogleMapsApi> {
-  if (window.google?.maps) {
-    return Promise.resolve(window.google);
-  }
-
-  if (!googleMapsPromise) {
-    const loading = new Promise<GoogleMapsApi>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`;
-      script.async = true;
-      script.defer = true;
-      script.onload = () => {
-        if (window.google?.maps) {
-          resolve(window.google);
-        } else {
-          reject(new Error("Google Maps loaded without its map library."));
-        }
-      };
-      script.onerror = () => reject(new Error("Google Maps could not be loaded."));
-      document.head.appendChild(script);
-    });
-    googleMapsPromise = loading.catch((error: unknown) => {
-      googleMapsPromise = null;
-      throw error;
-    });
-  }
-
-  if (!googleMapsPromise) {
-    return Promise.reject(new Error("Google Maps initialization failed."));
-  }
-  return googleMapsPromise;
-}
-
-const cityCenters: Record<CityFilter, { center: Coordinate; zoom: number }> = {
+const cityCenters = {
   "All Rwanda": { center: { lat: -1.94, lng: 29.87 }, zoom: 8 },
   Kigali: { center: { lat: -1.9441, lng: 30.0619 }, zoom: 13 },
   Musanze: { center: { lat: -1.4998, lng: 29.6341 }, zoom: 13 },
   Huye: { center: { lat: -2.5967, lng: 29.7394 }, zoom: 13 },
 };
+
+function cityCenterFor(city: string) {
+  return Object.prototype.hasOwnProperty.call(cityCenters, city)
+    ? cityCenters[city as keyof typeof cityCenters]
+    : undefined;
+}
 
 function Icon({
   name,
@@ -168,14 +132,22 @@ function BrandMark() {
   );
 }
 
-function pinPosition(business: Business, city: CityFilter) {
-  const bounds = city === "All Rwanda"
+function pinPosition(business: Business, city: CityFilter, origin?: Coordinate) {
+  const cityCenter = cityCenterFor(city) ?? cityCenters["All Rwanda"];
+  const bounds = origin
+    ? {
+        west: origin.lng - 0.3,
+        east: origin.lng + 0.3,
+        south: origin.lat - 0.25,
+        north: origin.lat + 0.25,
+      }
+    : city === "All Rwanda"
     ? { west: 29.35, east: 30.35, south: -2.72, north: -1.35 }
     : {
-        west: cityCenters[city].center.lng - 0.12,
-        east: cityCenters[city].center.lng + 0.12,
-        south: cityCenters[city].center.lat - 0.1,
-        north: cityCenters[city].center.lat + 0.1,
+        west: cityCenter.center.lng - 0.12,
+        east: cityCenter.center.lng + 0.12,
+        south: cityCenter.center.lat - 0.1,
+        north: cityCenter.center.lat + 0.1,
       };
   const left = ((business.longitude - bounds.west) / (bounds.east - bounds.west)) * 100;
   const top = ((bounds.north - business.latitude) / (bounds.north - bounds.south)) * 100;
@@ -186,31 +158,133 @@ function pinPosition(business: Business, city: CityFilter) {
   };
 }
 
+function coordinatePosition(coordinate: Coordinate, city: CityFilter, origin?: Coordinate) {
+  const cityCenter = cityCenterFor(city) ?? cityCenters["All Rwanda"];
+  const bounds = origin
+    ? {
+        west: origin.lng - 0.3,
+        east: origin.lng + 0.3,
+        south: origin.lat - 0.25,
+        north: origin.lat + 0.25,
+      }
+    : city === "All Rwanda"
+    ? { west: 29.35, east: 30.35, south: -2.72, north: -1.35 }
+    : {
+        west: cityCenter.center.lng - 0.12,
+        east: cityCenter.center.lng + 0.12,
+        south: cityCenter.center.lat - 0.1,
+        north: cityCenter.center.lat + 0.1,
+      };
+  const left = ((coordinate.lng - bounds.west) / (bounds.east - bounds.west)) * 100;
+  const top = ((bounds.north - coordinate.lat) / (bounds.north - bounds.south)) * 100;
+  return {
+    left: `${Math.min(91, Math.max(8, left))}%`,
+    top: `${Math.min(84, Math.max(13, top))}%`,
+  };
+}
+
 function cityName(city: CityFilter, language: Language) {
   return city === "All Rwanda" ? translations[language].allRwanda : city;
 }
 
-export function Explorer({
-  initialBusinesses,
-  googleMapsApiKey,
+function getBusinessAvatar(avatarId?: BusinessAvatarId) {
+  return businessAvatars.find((avatar) => avatar.id === avatarId) ?? businessAvatars[0];
+}
+
+function BusinessAvatarPicker({
+  selectedId,
+  onSelect,
+  label,
+  labels,
 }: {
-  initialBusinesses: Business[];
-  googleMapsApiKey: string;
+  selectedId: BusinessAvatarId;
+  onSelect: (id: BusinessAvatarId) => void;
+  label: string;
+  labels: Record<BusinessAvatarId, string>;
 }) {
-  const [businesses, setBusinesses] = useState(initialBusinesses);
+  return (
+    <div className={styles.businessAvatarPicker}>
+      <p>{label}</p>
+      <div className={styles.businessAvatarGrid}>
+        {businessAvatars.map((avatar) => (
+          <button
+            key={avatar.id}
+            className={`${styles.businessAvatarChoice} ${
+              selectedId === avatar.id ? styles.businessAvatarChoiceSelected : ""
+            }`}
+            type="button"
+            aria-pressed={selectedId === avatar.id}
+            onClick={() => onSelect(avatar.id)}
+          >
+            <span
+              className={styles.businessAvatarPreview}
+              style={{ backgroundColor: avatar.background }}
+              aria-hidden="true"
+            >
+              {avatar.emoji}
+            </span>
+            <span>{labels[avatar.id]}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function distanceInKm(origin: Coordinate, destination: Coordinate) {
+  const earthRadiusKm = 6371;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDistance = toRadians(destination.lat - origin.lat);
+  const longitudeDistance = toRadians(destination.lng - origin.lng);
+  const latitudeOrigin = toRadians(origin.lat);
+  const latitudeDestination = toRadians(destination.lat);
+  const value =
+    Math.sin(latitudeDistance / 2) ** 2 +
+    Math.cos(latitudeOrigin) *
+      Math.cos(latitudeDestination) *
+      Math.sin(longitudeDistance / 2) ** 2;
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
+function isRwandaCoordinate(coordinate: Coordinate) {
+  return (
+    coordinate.lat >= -2.9 &&
+    coordinate.lat <= -1 &&
+    coordinate.lng >= 28.8 &&
+    coordinate.lng <= 30.9
+  );
+}
+
+export function Explorer() {
+  const [businesses, setBusinesses] = useState<Business[]>([]);
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<BusinessCategory | "All">("All");
-  const [selectedCity, setSelectedCity] = useState<CityFilter>("Kigali");
+  const [selectedCity, setSelectedCity] = useState<CityFilter>("All Rwanda");
   const [navigation, setNavigation] = useState<Navigation>("explore");
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const [selectedId, setSelectedId] = useState(initialBusinesses[0]?.id ?? "");
-  const [source, setSource] = useState<"demo" | "mongodb" | null>(null);
+  const [selectedId, setSelectedId] = useState("");
   const [apiError, setApiError] = useState("");
+  const [isBusinessesLoading, setIsBusinessesLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [isListingOpen, setIsListingOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [businessPin, setBusinessPin] = useState<Coordinate | null>(null);
+  const [businessPinAccuracy, setBusinessPinAccuracy] = useState<number | null>(null);
+  const [businessAvatarId, setBusinessAvatarId] = useState<BusinessAvatarId>("ecommerce");
+  const [businessPinError, setBusinessPinError] = useState<
+    "required" | "outside-rwanda" | null
+  >(null);
+  const [businessPinLocationStatus, setBusinessPinLocationStatus] = useState<
+    "idle" | "requesting" | "denied" | "unavailable" | "outside-rwanda"
+  >("idle");
+  const [businessPickerMapReady, setBusinessPickerMapReady] = useState(false);
+  const [businessPickerMapError, setBusinessPickerMapError] = useState(false);
+  const businessPinRequestId = useRef(0);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
+  const [authAccountType, setAuthAccountType] = useState<AccountType>("personal");
+  const [authBusinessAvatarId, setAuthBusinessAvatarId] =
+    useState<BusinessAvatarId>("ecommerce");
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -218,7 +292,19 @@ export function Explorer({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
+  const [locationStatus, setLocationStatus] = useState<
+    "prompt" | "requesting" | "granted" | "denied" | "unavailable"
+  >("prompt");
+  const [userLocation, setUserLocation] = useState<Coordinate | null>(null);
+  const [selectedLocationLabel, setSelectedLocationLabel] = useState("");
+  const [locationQuery, setLocationQuery] = useState("");
+  const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
+  const [isLocationSearching, setIsLocationSearching] = useState(false);
+  const [locationSearchError, setLocationSearchError] = useState<
+    "failed" | "no-results" | "rate-limited" | null
+  >(null);
   const [previewZoom, setPreviewZoom] = useState(1);
+  const locationSearchRequestId = useRef(0);
   const language = useSyncExternalStore(
     subscribeToPreferences,
     getLanguagePreference,
@@ -230,8 +316,12 @@ export function Explorer({
     (): Theme => "light",
   );
   const mapElement = useRef<HTMLDivElement>(null);
-  const mapInstance = useRef<GoogleMap | null>(null);
-  const markers = useRef<GoogleMarker[]>([]);
+  const mapInstance = useRef<Leaflet.Map | null>(null);
+  const leafletModule = useRef<typeof import("leaflet") | null>(null);
+  const markers = useRef<Leaflet.Layer[]>([]);
+  const businessPickerMapElement = useRef<HTMLDivElement>(null);
+  const businessPickerMapInstance = useRef<Leaflet.Map | null>(null);
+  const businessPinMarker = useRef<Leaflet.Marker | null>(null);
   const t = translations[language];
 
   useEffect(() => {
@@ -266,7 +356,6 @@ export function Explorer({
       .then(async (response) => {
         const data = (await response.json()) as {
           businesses?: Business[];
-          source?: "demo" | "mongodb";
           error?: string;
         };
         if (!response.ok) {
@@ -274,7 +363,6 @@ export function Explorer({
         }
         if (active && Array.isArray(data.businesses)) {
           setBusinesses(data.businesses);
-          setSource(data.source ?? null);
           setSelectedId(data.businesses[0]?.id ?? "");
         }
       })
@@ -285,6 +373,9 @@ export function Explorer({
             error instanceof Error ? error.message : "Business listings could not be loaded.",
           );
         }
+      })
+      .finally(() => {
+        if (active) setIsBusinessesLoading(false);
       });
 
     return () => {
@@ -293,102 +384,310 @@ export function Explorer({
   }, []);
 
   useEffect(() => {
-    if (!googleMapsApiKey) return;
-
     let active = true;
-    loadGoogleMaps(googleMapsApiKey)
-      .then((google) => {
+    if (!navigator.geolocation) return;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (!active) return;
+        const coordinate = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(coordinate);
+        setLocationStatus("granted");
+        setSelectedLocationLabel("");
+        setLocationQuery("");
+        setLocationSuggestions([]);
+        setSelectedCity("All Rwanda");
+      },
+      (error) => {
+        if (!active) return;
+        setLocationStatus(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable");
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000,
+      },
+    );
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let initializedMap: Leaflet.Map | null = null;
+    import("leaflet")
+      .then((leaflet) => {
         if (!active || !mapElement.current) return;
-        mapInstance.current = new google.maps.Map(mapElement.current, {
-          center: cityCenters.Kigali.center,
-          zoom: cityCenters.Kigali.zoom,
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: false,
-          clickableIcons: false,
-          styles: [
-            { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
-            { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#f4f3ec" }] },
-            { featureType: "water", elementType: "geometry", stylers: [{ color: "#cfe5e7" }] },
-            { featureType: "road", elementType: "geometry", stylers: [{ color: "#ffffff" }] },
-          ],
+        const map = leaflet.map(mapElement.current, {
+          zoomControl: false,
+          attributionControl: true,
         });
-        setMapReady(true);
+        leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19,
+        }).addTo(map);
+        map.setView(
+          [cityCenters["All Rwanda"].center.lat, cityCenters["All Rwanda"].center.lng],
+          cityCenters["All Rwanda"].zoom,
+        );
+        leafletModule.current = leaflet;
+        initializedMap = map;
+        mapInstance.current = map;
+        map.whenReady(() => {
+          if (active) setMapReady(true);
+        });
       })
       .catch((error: unknown) => {
-        console.error("Google Maps could not be initialized.", error);
+        console.error("OpenStreetMap could not be initialized.", error);
         if (active) setMapError(true);
       });
 
     return () => {
       active = false;
+      initializedMap?.remove();
+      if (mapInstance.current === initializedMap) {
+        mapInstance.current = null;
+        leafletModule.current = null;
+      }
     };
-  }, [googleMapsApiKey]);
+  }, []);
+
+  useEffect(() => {
+    if (!isListingOpen) return;
+
+    let active = true;
+    let initializedMap: Leaflet.Map | null = null;
+    import("leaflet")
+      .then((leaflet) => {
+        if (!active || !businessPickerMapElement.current) return;
+        const map = leaflet.map(businessPickerMapElement.current, {
+          zoomControl: true,
+          attributionControl: true,
+        });
+        leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19,
+        }).addTo(map);
+        map.setView(
+          [cityCenters.Kigali.center.lat, cityCenters.Kigali.center.lng],
+          cityCenters.Kigali.zoom,
+        );
+        map.on("click", (event) => {
+          businessPinRequestId.current += 1;
+          const coordinate = { lat: event.latlng.lat, lng: event.latlng.lng };
+          setBusinessPin(coordinate);
+          setBusinessPinAccuracy(null);
+          setBusinessPinError(isRwandaCoordinate(coordinate) ? null : "outside-rwanda");
+          setBusinessPinLocationStatus("idle");
+        });
+        leafletModule.current = leaflet;
+        initializedMap = map;
+        businessPickerMapInstance.current = map;
+        map.whenReady(() => {
+          if (active) setBusinessPickerMapReady(true);
+        });
+      })
+      .catch((error: unknown) => {
+        console.error("Business location map could not be initialized.", error);
+        if (active) setBusinessPickerMapError(true);
+      });
+
+    return () => {
+      active = false;
+      initializedMap?.remove();
+      if (businessPickerMapInstance.current === initializedMap) {
+        businessPickerMapInstance.current = null;
+        businessPinMarker.current = null;
+      }
+    };
+  }, [isListingOpen]);
+
+  useEffect(() => {
+    const map = businessPickerMapInstance.current;
+    const leaflet = leafletModule.current;
+    if (!isListingOpen || !businessPickerMapReady || !map || !leaflet) return;
+
+    if (!businessPin) {
+      businessPinMarker.current?.remove();
+      businessPinMarker.current = null;
+      return;
+    }
+
+    const position: Leaflet.LatLngExpression = [businessPin.lat, businessPin.lng];
+    if (businessPinMarker.current) {
+      businessPinMarker.current.setLatLng(position);
+    } else {
+      const icon = leaflet.divIcon({
+        className: styles.osmMarkerWrapper,
+        html: `<span class="${styles.osmBusinessMarker}"><span class="${styles.osmMarkerGlyph}">B</span></span>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 34],
+      });
+      const marker = leaflet
+        .marker(position, { icon, title: t.businessLocationTitle, draggable: true })
+        .addTo(map);
+      marker.on("dragend", () => {
+        const coordinate = marker.getLatLng();
+        const selected = { lat: coordinate.lat, lng: coordinate.lng };
+        businessPinRequestId.current += 1;
+        setBusinessPin(selected);
+        setBusinessPinAccuracy(null);
+        setBusinessPinError(isRwandaCoordinate(selected) ? null : "outside-rwanda");
+        setBusinessPinLocationStatus("idle");
+      });
+      businessPinMarker.current = marker;
+    }
+
+    if (businessPinAccuracy !== null) {
+      map.setView(position, 16);
+    } else {
+      map.panTo(position);
+    }
+  }, [
+    businessPin,
+    businessPinAccuracy,
+    businessPickerMapReady,
+    isListingOpen,
+    t.businessLocationTitle,
+  ]);
 
   const filteredBusinesses = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return businesses.filter((business) => {
+    const matches = businesses.filter((business) => {
       const matchesCity = selectedCity === "All Rwanda" || business.city === selectedCity;
       const matchesCategory =
         activeCategory === "All" || business.category === activeCategory;
       const matchesSaved = navigation !== "saved" || savedIds.includes(business.id);
       const matchesQuery =
         !normalizedQuery ||
-        `${business.name} ${business.category} ${business.city} ${business.neighborhood} ${business.description}`
+        `${business.name} ${business.category} ${business.city} ${business.neighborhood ?? ""} ${business.description}`
           .toLowerCase()
           .includes(normalizedQuery);
       return matchesCity && matchesCategory && matchesSaved && matchesQuery;
     });
-  }, [activeCategory, businesses, navigation, query, savedIds, selectedCity]);
+    if (!userLocation) return matches;
+    return matches
+      .map((business) => ({
+        business,
+        distance: distanceInKm(userLocation, {
+          lat: business.latitude,
+          lng: business.longitude,
+        }),
+      }))
+      .filter(({ distance }) => distance <= nearbyRadiusKm)
+      .sort((first, second) => first.distance - second.distance)
+      .map(({ business }) => business);
+  }, [activeCategory, businesses, navigation, query, savedIds, selectedCity, userLocation]);
+
+  const availableCities = useMemo(
+    () => [...new Set(businesses.map((business) => business.city.trim()).filter(Boolean))]
+      .sort((first, second) => first.localeCompare(second)),
+    [businesses],
+  );
 
   const selectedBusiness =
     filteredBusinesses.find((business) => business.id === selectedId) ??
     filteredBusinesses[0] ??
     null;
-  const mapLabels: Record<CityFilter, [string, string, string, string]> = {
+  const selectedBusinessAvatar = selectedBusiness
+    ? getBusinessAvatar(selectedBusiness.businessAvatarId)
+    : null;
+  const resultsAreaName = userLocation
+    ? selectedLocationLabel || t.nearby
+    : cityName(selectedCity, language);
+  const mapLabels: Record<string, [string, string, string, string]> = {
     Kigali: ["KACYIRU", "KIMIHURURA", "KIYOVU", "REMERA"],
     Musanze: ["KINIGI", "MUSANZE", "BURERA", "VOLCANOES"],
     Huye: ["NGOMA", "HUYE", "KIBEHO", "NYANZA"],
     "All Rwanda": ["MUSANZE", "KIGALI", "HUYE", "RWANDA"],
   };
+  const selectedMapLabels = mapLabels[selectedCity] ?? mapLabels["All Rwanda"];
 
   useEffect(() => {
-    if (!mapReady || !mapInstance.current || !window.google?.maps) return;
+    const map = mapInstance.current;
+    const leaflet = leafletModule.current;
+    if (!mapReady || !map || !leaflet) return;
 
-    markers.current.forEach((marker) => marker.setMap(null));
+    markers.current.forEach((marker) => marker.remove());
     markers.current = filteredBusinesses.map((business) => {
-      const marker = new window.google!.maps.Marker({
-        map: mapInstance.current,
-        position: { lat: business.latitude, lng: business.longitude },
-        title: business.name,
-        icon: {
-          path: "M12 2C7.6 2 4 5.6 4 10c0 5.5 8 12 8 12s8-6.5 8-12c0-4.4-3.6-8-8-8Zm0 11.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4Z",
-          fillColor: "#176c55",
-          fillOpacity: 1,
-          strokeColor: "#ffffff",
-          strokeWeight: 1.5,
-          scale: 1.5,
-          anchor: { x: 12, y: 22 },
-        },
+      const selectedClass =
+        selectedBusiness?.id === business.id ? styles.businessAvatarMarkerSelected : "";
+      const avatar = getBusinessAvatar(business.businessAvatarId);
+      const icon = leaflet.divIcon({
+        className: styles.osmMarkerWrapper,
+        html: `<span class="${styles.businessAvatarMarker} ${selectedClass}" style="background-color:${avatar.background}">${avatar.emoji}</span>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
       });
-      marker.addListener("click", () => setSelectedId(business.id));
+      const marker = leaflet
+        .marker([business.latitude, business.longitude], {
+          icon,
+          title: business.name,
+          alt: `Select ${business.name} on the map`,
+        })
+        .addTo(map);
+      const popup = document.createElement("div");
+      popup.className = styles.businessMapPopup;
+      const popupAvatar = document.createElement("span");
+      popupAvatar.className = styles.businessMapPopupAvatar;
+      popupAvatar.style.backgroundColor = avatar.background;
+      popupAvatar.textContent = avatar.emoji;
+      const popupDetails = document.createElement("span");
+      const popupName = document.createElement("strong");
+      popupName.textContent = business.name;
+      const popupLocation = document.createElement("span");
+      popupLocation.textContent = business.neighborhood
+        ? `${business.neighborhood}, ${business.city}`
+        : business.city;
+      popupDetails.append(popupName, popupLocation);
+      popup.append(popupAvatar, popupDetails);
+      marker.bindPopup(popup);
+      marker.on("click", () => setSelectedId(business.id));
       return marker;
     });
 
-    if (selectedBusiness) {
-      mapInstance.current.setCenter({
-        lat: selectedBusiness.latitude,
-        lng: selectedBusiness.longitude,
-      });
+    if (userLocation) {
+      markers.current.push(
+        leaflet
+          .circleMarker([userLocation.lat, userLocation.lng], {
+            radius: 8,
+            color: "#ffffff",
+            weight: 3,
+            fillColor: "#4285f4",
+            fillOpacity: 1,
+          })
+          .bindTooltip(t.useMyLocation)
+          .addTo(map),
+      );
     }
-  }, [filteredBusinesses, mapReady, selectedBusiness]);
+  }, [filteredBusinesses, mapReady, selectedBusiness, t.useMyLocation, userLocation]);
 
   useEffect(() => {
-    if (!mapReady || !mapInstance.current) return;
-    const { center, zoom } = cityCenters[selectedCity];
-    mapInstance.current.setCenter(center);
-    mapInstance.current.setZoom(zoom);
-  }, [mapReady, selectedCity]);
+    const map = mapInstance.current;
+    if (!mapReady || !map) return;
+    if (userLocation) {
+      map.setView([userLocation.lat, userLocation.lng], 12);
+      return;
+    }
+
+    const presetCity = cityCenterFor(selectedCity);
+    const matchingBusiness = presetCity
+      ? undefined
+      : businesses.find((business) => business.city === selectedCity);
+    const center = presetCity?.center ??
+      (matchingBusiness
+        ? { lat: matchingBusiness.latitude, lng: matchingBusiness.longitude }
+        : cityCenters["All Rwanda"].center);
+    const zoom = presetCity?.zoom ?? (matchingBusiness ? 14 : cityCenters["All Rwanda"].zoom);
+    map.setView([center.lat, center.lng], zoom);
+  }, [businesses, mapReady, selectedCity, userLocation]);
 
   function toggleSaved(id: string) {
     setSavedIds((current) =>
@@ -410,6 +709,14 @@ export function Explorer({
   }
 
   function localizedError(message: string) {
+    if (message === "BUSINESS_IMAGE_REQUIRED") return t.businessImageRequired;
+    if (message === "BUSINESS_IMAGE_TOO_LARGE") return t.businessImageTooLarge;
+    if (message === "INVALID_BUSINESS_IMAGE") return t.businessImageInvalid;
+    if (message === "BUSINESS_UPLOAD_TOO_LARGE") return t.businessUploadTooLarge;
+    if (message === "RDB_CERTIFICATE_TOO_LARGE") return t.rdbCertificateTooLarge;
+    if (message === "INVALID_RDB_CERTIFICATE") return t.rdbCertificateInvalid;
+    if (message === "INVALID_BUSINESS_FORM") return t.formValidationError;
+    if (message === "BUSINESS_SCHEMA_OUT_OF_DATE") return t.businessSchemaError;
     if (message === "INVALID_SIGNUP" || message === "INVALID_LOGIN_INPUT") {
       return t.authValidationError;
     }
@@ -444,6 +751,17 @@ export function Explorer({
       name: authMode === "signup" ? formData.get("name") : undefined,
       email: formData.get("email"),
       password: formData.get("password"),
+      accountType: authMode === "signup" ? authAccountType : undefined,
+      businessAvatarId:
+        authMode === "signup" && authAccountType === "business"
+          ? authBusinessAvatarId
+          : undefined,
+      otherBusinessType:
+        authMode === "signup" &&
+        authAccountType === "business" &&
+        authBusinessAvatarId === "other"
+          ? formData.get("otherBusinessType")
+          : undefined,
     };
 
     try {
@@ -490,42 +808,199 @@ export function Explorer({
   }
 
   function adjustMapZoom(amount: number) {
-    if (mapInstance.current) {
-      mapInstance.current.setZoom(mapInstance.current.getZoom() + amount);
+    const map = mapInstance.current;
+    if (map) {
+      map.setZoom(map.getZoom() + amount);
       return;
     }
 
     setPreviewZoom((zoom) => Math.min(1.4, Math.max(0.85, zoom + amount * 0.1)));
   }
 
+  function selectLocation(suggestion: LocationSuggestion) {
+    locationSearchRequestId.current += 1;
+    setIsLocationSearching(false);
+    setLocationQuery(suggestion.label);
+    setSelectedLocationLabel(suggestion.label);
+    setLocationSuggestions([]);
+    setLocationSearchError(null);
+    setUserLocation(suggestion.coordinate);
+    setLocationStatus("granted");
+    setSelectedCity("All Rwanda");
+  }
+
+  async function submitLocationSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const searchTerm = locationQuery.trim();
+    if (searchTerm.length < 3) {
+      locationSearchRequestId.current += 1;
+      setIsLocationSearching(false);
+      setLocationSearchError("failed");
+      return;
+    }
+
+    const requestId = ++locationSearchRequestId.current;
+    setIsLocationSearching(true);
+    setLocationSearchError(null);
+    setLocationSuggestions([]);
+    try {
+      const response = await fetch(`/api/locations?q=${encodeURIComponent(searchTerm)}`);
+      const data = (await response.json()) as {
+        locations?: LocationSuggestion[];
+        code?: string;
+      };
+      if (requestId !== locationSearchRequestId.current) return;
+      if (!response.ok) {
+        if (data.code === "RATE_LIMITED") {
+          setLocationSearchError("rate-limited");
+          return;
+        }
+        throw new Error(data.code ?? "SEARCH_UNAVAILABLE");
+      }
+
+      const locations = data.locations ?? [];
+      setLocationSuggestions(locations);
+      setLocationSearchError(locations.length === 0 ? "no-results" : null);
+    } catch (error) {
+      if (requestId !== locationSearchRequestId.current) return;
+      console.error("Could not search Rwanda locations.", error);
+      setLocationSearchError("failed");
+    } finally {
+      if (requestId === locationSearchRequestId.current) {
+        setIsLocationSearching(false);
+      }
+    }
+  }
+
+  function focusBusiness(business: Business) {
+    setSelectedId(business.id);
+    mapInstance.current?.setView([business.latitude, business.longitude], 15);
+  }
+
+  function requestLocation() {
+    locationSearchRequestId.current += 1;
+    setIsLocationSearching(false);
+    if (!navigator.geolocation) {
+      setLocationStatus("unavailable");
+      return;
+    }
+
+    setLocationStatus("requesting");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coordinate = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(coordinate);
+        setLocationStatus("granted");
+        setLocationQuery(t.useMyLocation);
+        setSelectedLocationLabel(t.useMyLocation);
+        setLocationSuggestions([]);
+        setLocationSearchError(null);
+        setSelectedCity("All Rwanda");
+      },
+      (error) => {
+        setLocationStatus(error.code === error.PERMISSION_DENIED ? "denied" : "unavailable");
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000,
+      },
+    );
+  }
+
+  function openListingForm() {
+    businessPinRequestId.current += 1;
+    setBusinessPin(null);
+    setBusinessPinAccuracy(null);
+    setBusinessPinError(null);
+    setBusinessPinLocationStatus("idle");
+    setBusinessPickerMapReady(false);
+    setBusinessPickerMapError(false);
+    setBusinessAvatarId(
+      authUser?.accountType === "business" && authUser.businessAvatarId
+        ? authUser.businessAvatarId
+        : "ecommerce",
+    );
+    setIsListingOpen(true);
+    requestBusinessPinLocation();
+  }
+
+  function requestBusinessPinLocation() {
+    const requestId = ++businessPinRequestId.current;
+    if (!navigator.geolocation) {
+      setBusinessPinLocationStatus("unavailable");
+      return;
+    }
+
+    setBusinessPinLocationStatus("requesting");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (requestId !== businessPinRequestId.current) return;
+        const coordinate = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        if (!isRwandaCoordinate(coordinate)) {
+          setBusinessPinError("outside-rwanda");
+          setBusinessPinLocationStatus("outside-rwanda");
+          return;
+        }
+
+        setBusinessPin(coordinate);
+        setBusinessPinAccuracy(position.coords.accuracy);
+        setBusinessPinError(null);
+        setBusinessPinLocationStatus("idle");
+        businessPickerMapInstance.current?.setView(
+          [coordinate.lat, coordinate.lng],
+          16,
+        );
+      },
+      (error) => {
+        if (requestId !== businessPinRequestId.current) return;
+        setBusinessPinLocationStatus(
+          error.code === error.PERMISSION_DENIED ? "denied" : "unavailable",
+        );
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0,
+      },
+    );
+  }
+
+  function closeListingForm() {
+    businessPinRequestId.current += 1;
+    setBusinessPinLocationStatus("idle");
+    setIsListingOpen(false);
+  }
+
   async function submitListing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!businessPin) {
+      setBusinessPinError("required");
+      return;
+    }
+    if (!isRwandaCoordinate(businessPin)) {
+      setBusinessPinError("outside-rwanda");
+      return;
+    }
+
     setIsSubmitting(true);
     setNotice("");
 
     const formData = new FormData(event.currentTarget);
-    const payload = {
-      name: formData.get("name"),
-      category: formData.get("category"),
-      city: formData.get("city"),
-      neighborhood: formData.get("neighborhood"),
-      description: formData.get("description"),
-      phone: formData.get("phone"),
-      hours: formData.get("hours"),
-      price: formData.get("price"),
-      location: {
-        coordinates: [
-          Number(formData.get("longitude")),
-          Number(formData.get("latitude")),
-        ],
-      },
-    };
+    formData.set("businessAvatarId", businessAvatarId);
+    formData.set("latitude", businessPin.lat.toString());
+    formData.set("longitude", businessPin.lng.toString());
 
     try {
       const response = await fetch("/api/businesses", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: formData,
       });
       const data = (await response.json()) as { business?: Business; error?: string };
       if (!response.ok || !data.business) {
@@ -538,7 +1013,7 @@ export function Explorer({
       setNavigation("explore");
       setQuery("");
       setSelectedId(data.business.id);
-      setIsListingOpen(false);
+      closeListingForm();
       setNotice("success");
     } catch (error) {
       setNotice(
@@ -599,7 +1074,7 @@ export function Explorer({
           <span className={styles.sidebarCardIcon}><Icon name="sparkles" size={17} /></span>
           <p>{t.addPlaceTip}</p>
           <span>{t.tipSubtitle}</span>
-          <button onClick={() => setIsListingOpen(true)}>
+          <button onClick={openListingForm}>
             {t.addAPlace} <Icon name="arrow" size={15} />
           </button>
           <div className={styles.sidebarCardDecor} aria-hidden="true">✳</div>
@@ -638,7 +1113,7 @@ export function Explorer({
             >
               <Icon name={theme === "light" ? "moon" : "sun"} size={16} />
             </button>
-            <button className={styles.ownerButton} onClick={() => setIsListingOpen(true)}>
+            <button className={styles.ownerButton} onClick={openListingForm}>
               <Icon name="plus" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
             </button>
             <button
@@ -657,13 +1132,26 @@ export function Explorer({
                 }
               }}
             >
-              <Icon name="user" size={18} />
+              {authUser?.accountType === "business" ? (
+                <span
+                  className={styles.accountBusinessAvatar}
+                  style={{
+                    backgroundColor: getBusinessAvatar(authUser.businessAvatarId).background,
+                  }}
+                  aria-hidden="true"
+                >
+                  {getBusinessAvatar(authUser.businessAvatarId).emoji}
+                </span>
+              ) : (
+                <Icon name="user" size={18} />
+              )}
             </button>
             {accountMenuOpen && authUser && (
               <div className={styles.accountMenu} role="menu">
                 <div className={styles.accountSummary}>
                   <strong>{authUser.name}</strong>
                   <span>{authUser.email}</span>
+                  {authUser.otherBusinessType && <span>{authUser.otherBusinessType}</span>}
                 </div>
                 <button role="menuitem" type="button" onClick={logout} disabled={isLoggingOut}>
                   <Icon name="logout" size={16} />
@@ -706,10 +1194,94 @@ export function Explorer({
               <p className={styles.sectionEyebrow}>{navigation === "saved" ? t.shortlist : t.aLittleCloser}</p>
               <h2>{navigation === "saved" ? t.savedHeading : t.exploreHeading}</h2>
             </div>
-            <button className={styles.textButton} onClick={() => setIsListingOpen(true)}>
+            <button className={styles.textButton} onClick={openListingForm}>
               {t.ownerQuestion} <span>{t.addItHere} <Icon name="arrow" size={14} /></span>
             </button>
           </div>
+
+          <div className={styles.locationFinder}>
+            <form className={styles.locationSearchForm} onSubmit={submitLocationSearch}>
+              <label className={styles.locationSearchBox}>
+                <Icon name="location" size={18} />
+                <input
+                  type="search"
+                  role="combobox"
+                  aria-label={t.locationSearchLabel}
+                  aria-autocomplete="list"
+                  aria-expanded={locationSuggestions.length > 0}
+                  aria-controls="location-suggestions"
+                  placeholder={t.locationSearchPlaceholder}
+                  value={locationQuery}
+                  onChange={(event) => {
+                    locationSearchRequestId.current += 1;
+                    setLocationQuery(event.target.value);
+                    setLocationSuggestions([]);
+                    setLocationSearchError(null);
+                    setIsLocationSearching(false);
+                  }}
+                />
+                {isLocationSearching && (
+                  <span className={styles.locationSearchLoading}>{t.locationSearchLoading}</span>
+                )}
+              </label>
+              <button
+                className={styles.locationSearchSubmit}
+                type="submit"
+                disabled={isLocationSearching}
+              >
+                <Icon name="search" size={15} />
+                {t.searchLocation}
+              </button>
+              {locationSuggestions.length > 0 && (
+                <div className={styles.locationSuggestions} id="location-suggestions" role="listbox">
+                  {locationSuggestions.map((suggestion) => (
+                    <button
+                      key={`${suggestion.coordinate.lat},${suggestion.coordinate.lng}`}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => selectLocation(suggestion)}
+                    >
+                      <Icon name="pin" size={16} />
+                      <span>{suggestion.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {locationSearchError && (
+                <p className={styles.locationSearchMessage} role="status">
+                  {locationSearchError === "no-results"
+                    ? t.locationSearchNoResults
+                    : locationSearchError === "rate-limited"
+                      ? t.locationSearchRateLimited
+                      : t.locationSearchFailed}
+                </p>
+              )}
+            </form>
+            <button
+              className={styles.useLocationButton}
+              type="button"
+              onClick={requestLocation}
+              disabled={locationStatus === "requesting"}
+            >
+              <Icon name="location" size={16} />
+              {locationStatus === "requesting" ? t.locatingYou : t.useMyLocation}
+            </button>
+            {userLocation && (
+              <span className={styles.nearbyRadiusBadge}>{t.nearbyRadiusLabel}</span>
+            )}
+          </div>
+          {(locationStatus === "denied" ||
+            locationStatus === "unavailable" ||
+            locationStatus === "granted") && (
+            <p className={styles.locationStatusMessage} role="status">
+              {locationStatus === "denied"
+                ? t.locationDenied
+                : locationStatus === "unavailable"
+                  ? t.locationUnavailable
+                  : t.locationDetected}
+            </p>
+          )}
 
           <div className={styles.searchRow}>
             <label className={styles.searchBox}>
@@ -728,9 +1300,10 @@ export function Explorer({
               <select
                 aria-label={t.chooseCity}
                 value={selectedCity}
-                onChange={(event) => setSelectedCity(event.target.value as CityFilter)}
+                onChange={(event) => setSelectedCity(event.target.value)}
               >
-                <option>Kigali</option><option>Musanze</option><option>Huye</option><option value="All Rwanda">{t.allRwanda}</option>
+                {availableCities.map((city) => <option key={city}>{city}</option>)}
+                <option value="All Rwanda">{t.allRwanda}</option>
               </select>
               <span className={styles.cityCountry}>Rwanda</span>
             </label>
@@ -758,12 +1331,7 @@ export function Explorer({
             })}
           </div>
 
-          {source === "demo" && (
-            <p className={styles.demoNotice}>
-              {t.sampleNotice}
-            </p>
-          )}
-          {apiError && <p className={styles.errorNotice}>{localizedError(apiError)} {t.previewFallback}</p>}
+          {apiError && <p className={styles.errorNotice}>{localizedError(apiError)}</p>}
           {notice && <p className={styles.statusNotice} role="status">{localizedNotice(notice)}</p>}
 
           <section className={styles.discoveryGrid} aria-label={t.mapPlaces}>
@@ -771,14 +1339,36 @@ export function Explorer({
               <div className={styles.resultsHeader}>
                 <div>
                   <span>{filteredBusinesses.length.toString().padStart(2, "0")} {t.allPlacesCount}</span>
-                  <h3>{t.around} {cityName(selectedCity, language)}</h3>
+                  <h3>{t.around} {resultsAreaName}</h3>
                 </div>
                 <button className={styles.sortButton} onClick={() => setActiveCategory("All")}>
                   {t.nearby} <span>⌄</span>
                 </button>
               </div>
-              <div className={styles.businessList}>
-                {filteredBusinesses.length === 0 ? (
+              <div className={styles.businessList} aria-busy={isBusinessesLoading}>
+                {isBusinessesLoading ? (
+                  <div
+                    className={styles.businessSkeletonList}
+                    role="status"
+                    aria-label={t.loadingBusinesses}
+                  >
+                    {Array.from({ length: 3 }, (_, index) => (
+                      <div className={styles.businessSkeletonCard} key={index} aria-hidden="true">
+                        <div className={`${styles.businessSkeletonBlock} ${styles.businessSkeletonImage}`} />
+                        <div className={styles.businessSkeletonDetails}>
+                          <div className={styles.businessSkeletonTitle}>
+                            <span className={`${styles.businessSkeletonBlock} ${styles.businessSkeletonName}`} />
+                            <span className={`${styles.businessSkeletonBlock} ${styles.businessSkeletonRating}`} />
+                          </div>
+                          <span className={`${styles.businessSkeletonBlock} ${styles.businessSkeletonLocation}`} />
+                          <span className={`${styles.businessSkeletonBlock} ${styles.businessSkeletonDescription}`} />
+                          <span className={`${styles.businessSkeletonBlock} ${styles.businessSkeletonMeta}`} />
+                          <span className={`${styles.businessSkeletonBlock} ${styles.businessSkeletonActions}`} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : filteredBusinesses.length === 0 ? (
                   <div className={styles.emptyState}>
                     <span><Icon name={navigation === "saved" ? "heart" : "search"} size={22} /></span>
                     <h3>{navigation === "saved" ? t.nothingSaved : t.noPlaces}</h3>
@@ -790,7 +1380,9 @@ export function Explorer({
                     <article
                       key={business.id}
                       className={`${styles.businessCard} ${selectedBusiness?.id === business.id ? styles.businessSelected : ""}`}
-                      onClick={() => setSelectedId(business.id)}
+                      onClick={() => {
+                        focusBusiness(business);
+                      }}
                     >
                       <button
                         className={`${styles.businessImage} ${styles[`photo${index % 5}`]}`}
@@ -812,24 +1404,52 @@ export function Explorer({
                       </button>
                       <div className={styles.businessInfo}>
                         <div className={styles.businessTitleRow}>
+                          <span
+                            className={styles.businessAvatarChip}
+                            style={{
+                              backgroundColor: getBusinessAvatar(business.businessAvatarId).background,
+                            }}
+                            title={t.businessAvatarLabels[
+                              getBusinessAvatar(business.businessAvatarId).id
+                            ]}
+                            aria-hidden="true"
+                          >
+                            {getBusinessAvatar(business.businessAvatarId).emoji}
+                          </span>
                           <h4>{business.name}</h4>
                           <span className={styles.rating}><Icon name="star" size={13} /> {business.rating.toFixed(1)}</span>
                         </div>
-                        <p className={styles.businessLocation}>{business.neighborhood}<span>·</span>{business.city}</p>
+                        <p className={styles.businessLocation}>
+                          {business.neighborhood && <>{business.neighborhood}<span>·</span></>}
+                          {business.city}
+                          {userLocation && (
+                            <>
+                              <span>·</span>
+                              {t.distanceAway.replace(
+                                "{distance}",
+                                distanceInKm(userLocation, {
+                                  lat: business.latitude,
+                                  lng: business.longitude,
+                                }).toFixed(1),
+                              )}
+                            </>
+                          )}
+                        </p>
                         <p className={styles.businessDescription}>{business.description}</p>
                         <div className={styles.businessMeta}>
                           <span><Icon name="clock" size={13} />{business.hours}</span>
                           <span className={styles.priceLabel}>{business.price}</span>
                         </div>
                         <div className={styles.cardActions}>
-                          <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${business.latitude},${business.longitude}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(event) => event.stopPropagation()}
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              focusBusiness(business);
+                            }}
                           >
-                            <Icon name="arrow" size={14} /> {t.directions}
-                          </a>
+                            <Icon name="pin" size={14} /> {t.showOnMap}
+                          </button>
                           <a href={`tel:${business.phone.replace(/\s/g, "")}`} onClick={(event) => event.stopPropagation()}>
                             <Icon name="phone" size={13} /> {t.call}
                           </a>
@@ -845,15 +1465,15 @@ export function Explorer({
               <div className={styles.mapTopline}>
                 <div className={styles.mapHeading}>
                   <span className={styles.mapLiveDot} />
-                  <strong>{googleMapsApiKey && mapReady ? t.exploreMap : t.mapPlaces}</strong>
+                  <strong>{mapReady ? t.exploreMap : t.mapPlaces}</strong>
                   <span>{filteredBusinesses.length} {t.pins}</span>
                 </div>
                 <button className={styles.mapLayerButton} onClick={() => setSelectedCity("All Rwanda")}>
                   <Icon name="location" size={15} /> {cityName(selectedCity, language)}
                 </button>
               </div>
-              {googleMapsApiKey && !mapError ? (
-                <div ref={mapElement} className={styles.googleMap} aria-label={t.mapPlaces} />
+              {!mapError ? (
+                <div ref={mapElement} className={styles.leafletMap} aria-label={t.mapPlaces} />
               ) : (
                 <div className={styles.mapPreview} aria-label={t.mapPreview}>
                   <div className={styles.mapContent} style={{ transform: `scale(${previewZoom})` }}>
@@ -864,15 +1484,19 @@ export function Explorer({
                       <span className={styles.mapParkOne} /><span className={styles.mapParkTwo} />
                       <span className={styles.mapWater} />
                     </div>
-                    <div className={styles.mapLabel} style={{ top: "19%", left: "18%" }}>{mapLabels[selectedCity][0]}</div>
-                    <div className={styles.mapLabel} style={{ top: "40%", left: "66%" }}>{mapLabels[selectedCity][1]}</div>
-                    <div className={styles.mapLabel} style={{ top: "69%", left: "20%" }}>{mapLabels[selectedCity][2]}</div>
-                    <div className={styles.mapLabel} style={{ top: "78%", left: "67%" }}>{mapLabels[selectedCity][3]}</div>
+                    {!userLocation && (
+                      <>
+                        <div className={styles.mapLabel} style={{ top: "19%", left: "18%" }}>{selectedMapLabels[0]}</div>
+                        <div className={styles.mapLabel} style={{ top: "40%", left: "66%" }}>{selectedMapLabels[1]}</div>
+                        <div className={styles.mapLabel} style={{ top: "69%", left: "20%" }}>{selectedMapLabels[2]}</div>
+                        <div className={styles.mapLabel} style={{ top: "78%", left: "67%" }}>{selectedMapLabels[3]}</div>
+                      </>
+                    )}
                     {filteredBusinesses.map((business) => (
                       <button
                         key={business.id}
                         className={`${styles.mapPin} ${selectedBusiness?.id === business.id ? styles.mapPinSelected : ""}`}
-                        style={pinPosition(business, selectedCity)}
+                        style={pinPosition(business, selectedCity, userLocation ?? undefined)}
                         title={business.name}
                         aria-label={`Select ${business.name} on the map`}
                         onClick={() => setSelectedId(business.id)}
@@ -880,47 +1504,59 @@ export function Explorer({
                         <Icon name={business.category === "Cafe" ? "coffee" : business.category === "Stay" ? "bed" : business.category === "Wellness" ? "sparkles" : business.category === "Essentials" ? "bag" : "food"} size={16} />
                       </button>
                     ))}
+                    {userLocation && (
+                      <span
+                        className={styles.userLocationPin}
+                        style={coordinatePosition(userLocation, selectedCity, userLocation)}
+                        aria-label="Your location"
+                      />
+                    )}
                     <div className={styles.mapCompass} aria-hidden="true">N<span>↑</span></div>
-                    <div className={styles.mapAttribution}>{mapError ? t.mapFailed : t.mapKeyNeeded}</div>
+                    <div className={styles.mapAttribution}>{t.mapFailed}</div>
                   </div>
                 </div>
               )}
               <div className={styles.mapControls}>
                 <button aria-label={t.zoomIn} onClick={() => adjustMapZoom(1)}>+</button>
                 <button aria-label={t.zoomOut} onClick={() => adjustMapZoom(-1)}>−</button>
-                <button aria-label={`${t.directions} ${selectedBusiness?.name ?? ""}`} onClick={() => {
-                  if (selectedBusiness) {
-                    window.open(
-                      `https://www.google.com/maps/search/?api=1&query=${selectedBusiness.latitude},${selectedBusiness.longitude}`,
-                      "_blank",
-                      "noopener,noreferrer",
-                    );
-                  }
-                }}>
+                <button
+                  aria-label={`${t.showOnMap} ${selectedBusiness?.name ?? ""}`}
+                  onClick={() => {
+                    if (selectedBusiness) focusBusiness(selectedBusiness);
+                  }}
+                >
                   <Icon name="pin" size={16} />
                 </button>
               </div>
               {selectedBusiness && (
                 <div className={styles.mapPlaceCard}>
-                  <span className={styles.mapPlaceIcon}><Icon name="pin" size={17} /></span>
+                  <span
+                    className={styles.mapPlaceAvatar}
+                    style={{
+                      backgroundColor: selectedBusinessAvatar?.background,
+                    }}
+                    aria-hidden="true"
+                  >
+                    {selectedBusinessAvatar?.emoji}
+                  </span>
                   <div>
                     <strong>{selectedBusiness.name}</strong>
-                    <span>{selectedBusiness.neighborhood}, {selectedBusiness.city}</span>
+                    <span>
+                      {selectedBusiness.neighborhood
+                        ? `${selectedBusiness.neighborhood}, ${selectedBusiness.city}`
+                        : selectedBusiness.city}
+                    </span>
                   </div>
                   <button
-                    aria-label={`${t.directions}: ${selectedBusiness.name}`}
-                    onClick={() => window.open(
-                      `https://www.google.com/maps/dir/?api=1&destination=${selectedBusiness.latitude},${selectedBusiness.longitude}`,
-                      "_blank",
-                      "noopener,noreferrer",
-                    )}
+                    aria-label={`${t.showOnMap}: ${selectedBusiness.name}`}
+                    onClick={() => focusBusiness(selectedBusiness)}
                   >
-                    <Icon name="arrow" size={17} />
+                    <Icon name="pin" size={17} />
                   </button>
                 </div>
               )}
               <div className={styles.mapFooter}>
-                <span><span className={styles.mapFooterDot} /> {selectedCity === "All Rwanda" ? t.acrossRwanda : `${t.showing} ${cityName(selectedCity, language)}`}</span>
+                <span><span className={styles.mapFooterDot} /> {userLocation ? `${t.showing} ${resultsAreaName}` : selectedCity === "All Rwanda" ? t.acrossRwanda : `${t.showing} ${cityName(selectedCity, language)}`}</span>
                 <span>{filteredBusinesses.length} {filteredBusinesses.length === 1 ? t.localPlace : t.localPlaces}</span>
               </div>
             </div>
@@ -934,7 +1570,7 @@ export function Explorer({
 
       {isListingOpen && (
         <div className={styles.modalBackdrop} onMouseDown={(event) => {
-          if (event.target === event.currentTarget && !isSubmitting) setIsListingOpen(false);
+          if (event.target === event.currentTarget && !isSubmitting) closeListingForm();
         }}>
           <section className={styles.listingModal} role="dialog" aria-modal="true" aria-labelledby="listing-title">
             <div className={styles.modalHeader}>
@@ -943,7 +1579,7 @@ export function Explorer({
                 <h2 id="listing-title">{t.listingTitle}</h2>
                 <p>{t.listingSubtitle}</p>
               </div>
-              <button className={styles.modalClose} aria-label={t.cancel} onClick={() => setIsListingOpen(false)} disabled={isSubmitting}>
+              <button className={styles.modalClose} aria-label={t.cancel} onClick={closeListingForm} disabled={isSubmitting}>
                 <Icon name="close" />
               </button>
             </div>
@@ -961,15 +1597,20 @@ export function Explorer({
                 </label>
                 <label>
                   {t.city}
-                  <select name="city" required defaultValue="Kigali">
-                    <option>Kigali</option><option>Musanze</option><option>Huye</option>
-                  </select>
+                  <input
+                    name="city"
+                    required
+                    maxLength={80}
+                    placeholder={language === "en" ? "e.g. Rubavu" : "Urugero: Rubavu"}
+                  />
                 </label>
               </div>
-              <label>
-                {t.neighborhood}
-                <input name="neighborhood" required maxLength={80} placeholder={language === "en" ? "e.g. Kiyovu" : "Urugero: Kiyovu"} />
-              </label>
+              <BusinessAvatarPicker
+                selectedId={businessAvatarId}
+                onSelect={setBusinessAvatarId}
+                label={t.chooseBusinessAvatar}
+                labels={t.businessAvatarLabels}
+              />
               <label>
                 {t.introduction}
                 <textarea name="description" required maxLength={300} rows={2} placeholder={language === "en" ? "What should people know about your place?" : "Abantu bakwiye kumenya iki kuri aha hantu?"} />
@@ -984,24 +1625,84 @@ export function Explorer({
                   <input name="price" required maxLength={50} placeholder={language === "en" ? "e.g. RWF 5k–10k" : "Urugero: RWF 5k–10k"} />
                 </label>
               </div>
-              <div className={styles.formRow}>
-                <label>
-                  {t.openingHours}
-                  <input name="hours" required maxLength={80} placeholder={language === "en" ? "e.g. Open until 9 PM" : "Urugero: Hafunga saa tatu z'ijoro"} />
-                </label>
-                <label>
-                  {t.latitude}
-                  <input name="latitude" type="number" step="any" min="-2.9" max="-1" required defaultValue="-1.9441" />
-                </label>
-                <label>
-                  {t.longitude}
-                  <input name="longitude" type="number" step="any" min="28.8" max="30.9" required defaultValue="30.0619" />
-                </label>
+              <label>
+                {t.openingHours}
+                <input name="hours" required maxLength={80} placeholder={language === "en" ? "e.g. Open until 9 PM" : "Urugero: Hafunga saa tatu z'ijoro"} />
+              </label>
+              <label className={styles.businessImageField}>
+                {t.businessImage}
+                <input
+                  name="businessImage"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  required
+                />
+                <span>{t.businessImageHint}</span>
+              </label>
+              <label className={styles.rdbCertificateField}>
+                {t.rdbCertificate}
+                <input
+                  name="rdbCertificate"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                />
+                <span>{t.rdbCertificateHint}</span>
+              </label>
+              <div className={styles.businessLocationPicker}>
+                <div className={styles.businessLocationHeading}>
+                  <strong>{t.businessLocationTitle}</strong>
+                  <button
+                    className={styles.businessPinLocationButton}
+                    type="button"
+                    onClick={requestBusinessPinLocation}
+                    disabled={businessPinLocationStatus === "requesting"}
+                  >
+                    <Icon name="location" size={14} />
+                    {businessPinLocationStatus === "requesting" ? t.locatingYou : t.useMyLocation}
+                  </button>
+                </div>
+                <p className={styles.formHint}>{t.businessLocationHint}</p>
+                <div
+                  ref={businessPickerMapElement}
+                  className={styles.businessLocationMap}
+                  role="region"
+                  aria-label={t.businessLocationTitle}
+                />
+                {businessPickerMapError && (
+                  <p className={styles.formError} role="alert">{t.mapFailed}</p>
+                )}
+                <div className={styles.businessLocationCoordinates}>
+                  <span>{t.latitude}: {businessPin?.lat.toFixed(6) ?? "—"}</span>
+                  <span>{t.longitude}: {businessPin?.lng.toFixed(6) ?? "—"}</span>
+                </div>
+                {businessPinAccuracy !== null && (
+                  <p className={styles.formHint}>
+                    {t.businessLocationAccuracy.replace(
+                      "{meters}",
+                      Math.round(businessPinAccuracy).toString(),
+                    )}
+                  </p>
+                )}
+                {businessPinError && (
+                  <p className={styles.formError} role="alert">
+                    {businessPinError === "required"
+                      ? t.businessLocationRequired
+                      : t.businessLocationOutsideRwanda}
+                  </p>
+                )}
+                {businessPinLocationStatus === "denied" && (
+                  <p className={styles.formError} role="alert">{t.locationDenied}</p>
+                )}
+                {businessPinLocationStatus === "unavailable" && (
+                  <p className={styles.formError} role="alert">{t.locationUnavailable}</p>
+                )}
+                {businessPinLocationStatus === "outside-rwanda" && !businessPinError && (
+                  <p className={styles.formError} role="alert">{t.businessLocationOutsideRwanda}</p>
+                )}
               </div>
-              <p className={styles.formHint}>{t.coordinateHint}</p>
               {notice && notice !== "success" && <p className={styles.formError} role="alert">{localizedError(notice)}</p>}
               <div className={styles.formFooter}>
-                <button type="button" className={styles.cancelButton} onClick={() => setIsListingOpen(false)} disabled={isSubmitting}>{t.cancel}</button>
+                <button type="button" className={styles.cancelButton} onClick={closeListingForm} disabled={isSubmitting}>{t.cancel}</button>
                 <button type="submit" className={styles.submitButton} disabled={isSubmitting}>
                   {isSubmitting ? t.submitting : t.submitListing} <Icon name="arrow" size={16} />
                 </button>
@@ -1042,6 +1743,29 @@ export function Explorer({
             </div>
             <form className={styles.listingForm} onSubmit={submitAuth}>
               {authMode === "signup" && (
+                <div className={styles.accountTypePicker}>
+                  <p>{t.accountTypeLabel}</p>
+                  <div>
+                    <button
+                      type="button"
+                      aria-pressed={authAccountType === "personal"}
+                      className={authAccountType === "personal" ? styles.accountTypeSelected : ""}
+                      onClick={() => setAuthAccountType("personal")}
+                    >
+                      {t.personalAccount}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={authAccountType === "business"}
+                      className={authAccountType === "business" ? styles.accountTypeSelected : ""}
+                      onClick={() => setAuthAccountType("business")}
+                    >
+                      {t.businessAccount}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {authMode === "signup" && (
                 <label>
                   {t.name}
                   <input
@@ -1053,6 +1777,30 @@ export function Explorer({
                     required
                   />
                 </label>
+              )}
+              {authMode === "signup" && authAccountType === "business" && (
+                <>
+                  <BusinessAvatarPicker
+                    selectedId={authBusinessAvatarId}
+                    onSelect={setAuthBusinessAvatarId}
+                    label={t.chooseBusinessAvatar}
+                    labels={t.businessAvatarLabels}
+                  />
+                  {authBusinessAvatarId === "other" && (
+                    <label>
+                      {t.otherBusinessType}
+                      <input
+                        name="otherBusinessType"
+                        type="text"
+                        minLength={2}
+                        maxLength={80}
+                        autoComplete="organization-title"
+                        placeholder={t.otherBusinessTypePlaceholder}
+                        required
+                      />
+                    </label>
+                  )}
+                </>
               )}
               <label>
                 {t.email}
@@ -1087,7 +1835,12 @@ export function Explorer({
                 <button
                   type="button"
                   onClick={() => {
-                    setAuthMode(authMode === "login" ? "signup" : "login");
+                    const nextMode = authMode === "login" ? "signup" : "login";
+                    setAuthMode(nextMode);
+                    if (nextMode === "signup") {
+                      setAuthAccountType("personal");
+                      setAuthBusinessAvatarId("ecommerce");
+                    }
                     setAuthError("");
                   }}
                   disabled={isAuthSubmitting}

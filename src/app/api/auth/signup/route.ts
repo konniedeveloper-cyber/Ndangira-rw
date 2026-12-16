@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isBusinessAvatarId } from "@/lib/businesses";
 import { createSession, hashPassword } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { UserModel } from "@/models/User";
@@ -31,14 +32,26 @@ export async function POST(request: Request) {
   const name = typeof payload.name === "string" ? payload.name.trim() : "";
   const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
   const password = typeof payload.password === "string" ? payload.password : "";
+  const accountType = payload.accountType ?? "personal";
+  const businessAvatarId = payload.businessAvatarId;
+  const otherBusinessType =
+    typeof payload.otherBusinessType === "string" ? payload.otherBusinessType.trim() : "";
+  const requiresBusinessDescription =
+    accountType === "business" &&
+    isBusinessAvatarId(businessAvatarId) &&
+    businessAvatarId === "other";
 
   if (
+    (accountType !== "personal" && accountType !== "business") ||
     name.length < 2 ||
     name.length > 80 ||
     email.length > 254 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
     password.length < 10 ||
-    password.length > 128
+    password.length > 128 ||
+    (accountType === "business" && !isBusinessAvatarId(businessAvatarId)) ||
+    (requiresBusinessDescription &&
+      (otherBusinessType.length < 2 || otherBusinessType.length > 80))
   ) {
     return NextResponse.json({ error: "INVALID_SIGNUP" }, { status: 400 });
   }
@@ -54,6 +67,11 @@ export async function POST(request: Request) {
       name,
       email,
       passwordHash: await hashPassword(password),
+      accountType,
+      ...(accountType === "business" && isBusinessAvatarId(businessAvatarId)
+        ? { businessAvatarId }
+        : {}),
+      ...(requiresBusinessDescription ? { otherBusinessType } : {}),
     });
     await createSession(user._id);
 
@@ -63,6 +81,9 @@ export async function POST(request: Request) {
           id: String(user._id),
           name: user.name,
           email: user.email,
+          accountType: user.accountType,
+          businessAvatarId: user.businessAvatarId,
+          otherBusinessType: user.otherBusinessType,
         },
       },
       { status: 201 },

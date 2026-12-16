@@ -49,6 +49,9 @@ export async function POST(request: Request) {
         id: String(user._id),
         name: user.name,
         email: user.email,
+        accountType: user.accountType === "business" ? "business" : "personal",
+        businessAvatarId: user.businessAvatarId,
+        otherBusinessType: user.otherBusinessType,
       },
     });
   } catch (error) {

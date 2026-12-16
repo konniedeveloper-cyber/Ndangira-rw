@@ -1,4 +1,4 @@
-import type { BusinessCategory } from "./businesses";
+import type { BusinessAvatarId, BusinessCategory } from "./businesses";
 
 export type Language = "en" | "rw";
 
@@ -26,8 +26,7 @@ type TranslationSet = {
   searchPlaceholder: string;
   chooseCity: string;
   allRwanda: string;
-  sampleNotice: string;
-  previewFallback: string;
+  loadingBusinesses: string;
   allPlacesCount: string;
   around: string;
   nearby: string;
@@ -39,14 +38,27 @@ type TranslationSet = {
   viewPlace: string;
   removeSaved: string;
   savePlace: string;
-  directions: string;
   call: string;
   mapPreview: string;
   mapPlaces: string;
   exploreMap: string;
   pins: string;
-  mapKeyNeeded: string;
   mapFailed: string;
+  useMyLocation: string;
+  locatingYou: string;
+  locationDenied: string;
+  locationUnavailable: string;
+  locationSearchPlaceholder: string;
+  locationSearchLabel: string;
+  searchLocation: string;
+  locationSearchLoading: string;
+  locationSearchNoResults: string;
+  locationSearchRateLimited: string;
+  locationSearchFailed: string;
+  locationDetected: string;
+  showOnMap: string;
+  distanceAway: string;
+  nearbyRadiusLabel: string;
   acrossRwanda: string;
   showing: string;
   localPlace: string;
@@ -57,18 +69,34 @@ type TranslationSet = {
   businessName: string;
   category: string;
   city: string;
-  neighborhood: string;
   introduction: string;
   phone: string;
   typicalPrice: string;
   openingHours: string;
   latitude: string;
   longitude: string;
-  coordinateHint: string;
+  businessLocationTitle: string;
+  businessLocationHint: string;
+  businessLocationRequired: string;
+  businessLocationOutsideRwanda: string;
+  businessLocationAccuracy: string;
+  chooseBusinessAvatar: string;
+  businessAvatarLabels: Record<BusinessAvatarId, string>;
+  businessImage: string;
+  businessImageHint: string;
+  businessImageRequired: string;
+  businessImageTooLarge: string;
+  businessImageInvalid: string;
+  businessUploadTooLarge: string;
+  rdbCertificate: string;
+  rdbCertificateHint: string;
+  rdbCertificateTooLarge: string;
+  rdbCertificateInvalid: string;
   cancel: string;
   submitListing: string;
   submitting: string;
   listingSuccess: string;
+  businessSchemaError: string;
   databaseSetupError: string;
   listingError: string;
   listingsError: string;
@@ -83,6 +111,11 @@ type TranslationSet = {
   signupTitle: string;
   loginSubtitle: string;
   signupSubtitle: string;
+  accountTypeLabel: string;
+  personalAccount: string;
+  businessAccount: string;
+  otherBusinessType: string;
+  otherBusinessTypePlaceholder: string;
   name: string;
   email: string;
   password: string;
@@ -131,8 +164,7 @@ export const translations: Record<Language, TranslationSet> = {
     searchPlaceholder: "Try “coffee”, “a place to stay”...",
     chooseCity: "Choose a city",
     allRwanda: "All Rwanda",
-    sampleNotice: "You’re viewing sample places. Connect MongoDB later to save and publish real listings.",
-    previewFallback: "Showing the available preview instead.",
+    loadingBusinesses: "Loading businesses",
     allPlacesCount: "PLACES",
     around: "Around",
     nearby: "Nearby",
@@ -144,14 +176,27 @@ export const translations: Record<Language, TranslationSet> = {
     viewPlace: "View on the map",
     removeSaved: "Remove from saved places",
     savePlace: "Save",
-    directions: "Directions",
     call: "Call",
     mapPreview: "Map preview of local businesses",
     mapPlaces: "Places around you",
     exploreMap: "Explore the map",
     pins: "pins",
-    mapKeyNeeded: "Map preview · Google Maps key needed for live map",
-    mapFailed: "Map preview · Google Maps couldn’t load",
+    mapFailed: "The live map couldn’t load. Check your connection and try again.",
+    useMyLocation: "Use my location",
+    locatingYou: "Finding your location…",
+    locationDenied: "Location access is off. You can still browse Rwanda.",
+    locationUnavailable: "We couldn’t find your location. Try again or choose a city.",
+    locationSearchPlaceholder: "Where are you? Search a city, neighbourhood or address",
+    locationSearchLabel: "Choose a location in Rwanda",
+    searchLocation: "Search",
+    locationSearchLoading: "Searching Rwanda…",
+    locationSearchNoResults: "No locations found in Rwanda. Try a city or neighbourhood.",
+    locationSearchRateLimited: "Please wait a moment before searching again.",
+    locationSearchFailed: "Location search failed. Try again.",
+    locationDetected: "Showing places within 25 km of your selected location.",
+    showOnMap: "Show on map",
+    distanceAway: "{distance} km away",
+    nearbyRadiusLabel: "Within 25 km",
     acrossRwanda: "Across Rwanda",
     showing: "Showing",
     localPlace: "local place",
@@ -162,18 +207,45 @@ export const translations: Record<Language, TranslationSet> = {
     businessName: "Business name",
     category: "Category",
     city: "City",
-    neighborhood: "Neighbourhood",
     introduction: "A short introduction",
     phone: "Contact phone",
     typicalPrice: "Typical price",
     openingHours: "Opening hours",
     latitude: "Latitude",
     longitude: "Longitude",
-    coordinateHint: "Use your Google Maps coordinates to place your business accurately in Rwanda.",
+    businessLocationTitle: "Pin your business on the map",
+    businessLocationHint: "We’ll locate you to start. Click the map or drag the pin to your exact entrance.",
+    businessLocationRequired: "Choose your business location on the map before publishing.",
+    businessLocationOutsideRwanda: "That point is outside Rwanda. Move the pin inside the country.",
+    businessLocationAccuracy: "GPS accuracy is about ±{meters} m. Adjust the pin to your exact entrance if needed.",
+    chooseBusinessAvatar: "Choose your business profile",
+    businessAvatarLabels: {
+      ecommerce: "E-commerce",
+      "coffee-shop": "Coffee shop",
+      "tech-startup": "Tech startup",
+      "eco-friendly": "Eco-friendly",
+      "digital-marketing": "Digital marketing",
+      "fitness-studio": "Fitness studio",
+      "food-delivery": "Food delivery",
+      consulting: "Consulting",
+      "art-design": "Art & design",
+      other: "Other business",
+    },
+    businessImage: "Business photo (required)",
+    businessImageHint: "Upload a photo for your public listing. JPG, PNG or WebP, up to 3 MB.",
+    businessImageRequired: "Choose a business photo before submitting your listing.",
+    businessImageTooLarge: "The business photo must be 3 MB or smaller.",
+    businessImageInvalid: "Upload a valid JPG, PNG or WebP photo.",
+    businessUploadTooLarge: "The photo and certificate together exceed the upload limit. Reduce the file sizes and try again.",
+    rdbCertificate: "RDB registration certificate (optional during development)",
+    rdbCertificateHint: "PDF, JPG, PNG or WebP, up to 4 MB. Kept private and not shown on your public listing.",
+    rdbCertificateTooLarge: "The RDB certificate must be 4 MB or smaller.",
+    rdbCertificateInvalid: "Upload a valid PDF, JPG, PNG or WebP certificate.",
     cancel: "Cancel",
     submitListing: "Add my business",
     submitting: "Adding your place…",
     listingSuccess: "Your business is now on the map. Thanks for being part of Ndangira!",
+    businessSchemaError: "The server is using an outdated business schema. Restart the development server and try again.",
     databaseSetupError: "You’re creating the database connection. Add MONGODB_URI when it’s ready to publish listings.",
     listingError: "Your listing could not be saved. Please try again.",
     listingsError: "Business listings could not be loaded.",
@@ -188,6 +260,11 @@ export const translations: Record<Language, TranslationSet> = {
     signupTitle: "Create your account",
     loginSubtitle: "Sign in to save places and manage your account.",
     signupSubtitle: "Create an account to get started with Ndangira.",
+    accountTypeLabel: "Account type",
+    personalAccount: "Personal",
+    businessAccount: "Business",
+    otherBusinessType: "What kind of business is it?",
+    otherBusinessTypePlaceholder: "e.g. Tailoring, plumbing, childcare",
     name: "Your name",
     email: "Email address",
     password: "Password",
@@ -241,8 +318,7 @@ export const translations: Record<Language, TranslationSet> = {
     searchPlaceholder: "Shakisha cafe cyangwa aho kurara...",
     chooseCity: "Hitamo umujyi",
     allRwanda: "Rwanda yose",
-    sampleNotice: "Urimo kubona ingero z'ahantu. Uzahuza MongoDB nyuma kugira ngo ubike kandi utangaze ahantu nyakuri.",
-    previewFallback: "Dore amakuru y'igerageza ahari.",
+    loadingBusinesses: "Turimo gushaka ubucuruzi",
     allPlacesCount: "AHANTU",
     around: "Hafi ya",
     nearby: "Hafi",
@@ -254,14 +330,27 @@ export const translations: Record<Language, TranslationSet> = {
     viewPlace: "Reba ku ikarita",
     removeSaved: "Kuraho mu hantu wabitswe",
     savePlace: "Bika",
-    directions: "Icyerekezo",
     call: "Hamagara",
     mapPreview: "Ikarita y'ahantu ho mu gace",
     mapPlaces: "Ahantu hakwegereye",
     exploreMap: "Shakisha ku ikarita",
     pins: "ahantu",
-    mapKeyNeeded: "Ikarita y'igerageza · Google Maps API key irakenewe",
-    mapFailed: "Ikarita y'igerageza · Google Maps ntiyafungutse",
+    mapFailed: "Ikarita ntiyafungutse. Reba interineti wongere ugerageze.",
+    useMyLocation: "Koresha aho ndi",
+    locatingYou: "Turi gushakisha aho uri…",
+    locationDenied: "Kwemerera aho uri byahagaritswe. Uracyashobora gushakisha mu Rwanda.",
+    locationUnavailable: "Ntitugeze aho uri. Ongera ugerageze cyangwa uhitemo umujyi.",
+    locationSearchPlaceholder: "Uri he? Shakisha umujyi, agace cyangwa aderesi",
+    locationSearchLabel: "Hitamo aho uri mu Rwanda",
+    searchLocation: "Shakisha",
+    locationSearchLoading: "Turashakisha mu Rwanda…",
+    locationSearchNoResults: "Nta hantu habonetse mu Rwanda. Gerageza umujyi cyangwa agace.",
+    locationSearchRateLimited: "Tegereza gato mbere yo kongera gushakisha.",
+    locationSearchFailed: "Gushakisha aho uri byanze. Ongera ugerageze.",
+    locationDetected: "Turakwereka ahantu haregereye aho wahisemo, mu ntera ya km 25.",
+    showOnMap: "Erekana ku ikarita",
+    distanceAway: "km {distance} uvuye aha",
+    nearbyRadiusLabel: "Mu ntera ya km 25",
     acrossRwanda: "Mu Rwanda hose",
     showing: "Ahagaragara",
     localPlace: "ahantu ho mu gace",
@@ -272,18 +361,45 @@ export const translations: Record<Language, TranslationSet> = {
     businessName: "Izina ry'ubucuruzi",
     category: "Icyiciro",
     city: "Umujyi",
-    neighborhood: "Agace",
     introduction: "Ibisobanuro bigufi",
     phone: "Nimero ya telefone",
     typicalPrice: "Igiciro gisanzwe",
     openingHours: "Amasaha yo gufungura",
     latitude: "Latitude",
     longitude: "Longitude",
-    coordinateHint: "Koresha aho ubucuruzi bwawe buri kuri Google Maps kugira ngo ubushyire neza ku ikarita y'u Rwanda.",
+    businessLocationTitle: "Shyira akamenyetso k'ubucuruzi ku ikarita",
+    businessLocationHint: "Tuzabanza gushaka aho uri. Kanda ku ikarita cyangwa ukurure akamenyetso ugishyire ku muryango w'ubucuruzi.",
+    businessLocationRequired: "Shyira akamenyetso k'aho ubucuruzi buri mbere yo kubutangaza.",
+    businessLocationOutsideRwanda: "Aho wahisemo si mu Rwanda. Himura akamenyetso ugashyire mu gihugu.",
+    businessLocationAccuracy: "Aho uri hagaragajwe neza hafi ya metero {meters}. Niba bikenewe, hindura akamenyetso ukagishyira ku muryango w'ubucuruzi.",
+    chooseBusinessAvatar: "Hitamo umwirondoro w'ubucuruzi",
+    businessAvatarLabels: {
+      ecommerce: "Ubucuruzi bwo kuri interineti",
+      "coffee-shop": "Ikawa",
+      "tech-startup": "Ikoranabuhanga",
+      "eco-friendly": "Kurengera ibidukikije",
+      "digital-marketing": "Kwamamaza kuri interineti",
+      "fitness-studio": "Siporo",
+      "food-delivery": "Gutanga amafunguro",
+      consulting: "Ubujyanama",
+      "art-design": "Ubuhanzi n'ibishushanyo",
+      other: "Ubundi bucuruzi",
+    },
+    businessImage: "Ifoto y'ubucuruzi (irakenewe)",
+    businessImageHint: "Shyiraho ifoto igaragara ku rutonde rusange. JPG, PNG cyangwa WebP, kugeza kuri 3 MB.",
+    businessImageRequired: "Hitamo ifoto y'ubucuruzi mbere yo kohereza.",
+    businessImageTooLarge: "Ifoto y'ubucuruzi ntigomba kurenza 3 MB.",
+    businessImageInvalid: "Shyiraho ifoto yemewe ya JPG, PNG cyangwa WebP.",
+    businessUploadTooLarge: "Ifoto n'icyemezo birenze ingano yemewe. Gabanya dosiye wongere ugerageze.",
+    rdbCertificate: "Icyemezo cy'ubucuruzi cya RDB (ntikirakenewe ubu)",
+    rdbCertificateHint: "PDF, JPG, PNG cyangwa WebP, kugeza kuri 4 MB. Kibikwa mu ibanga kandi ntikigaragara ku rutonde rusange.",
+    rdbCertificateTooLarge: "Icyemezo cya RDB ntigomba kurenza 4 MB.",
+    rdbCertificateInvalid: "Shyiramo icyemezo cya PDF, JPG, PNG cyangwa WebP cyemewe.",
     cancel: "Hagarika",
     submitListing: "Andikisha ubucuruzi",
     submitting: "Birimo kongerwaho…",
     listingSuccess: "Ubucuruzi bwawe buri ku ikarita. Urakoze kuba uri kumwe na Ndangira!",
+    businessSchemaError: "Seriveri iracyakoresha imiterere ishaje y'ubucuruzi. Ongera utangize porogaramu hanyuma wongere ugerageze.",
     databaseSetupError: "Urimo gutegura ububiko bw'amakuru. Ongeraho MONGODB_URI nibumara kwitegura kugira ngo utangaze ahantu.",
     listingError: "Ntibyashobotse kubika ubucuruzi. Ongera ugerageze.",
     listingsError: "Ntibyashobotse kubona ahantu handitswe.",
@@ -298,6 +414,11 @@ export const translations: Record<Language, TranslationSet> = {
     signupTitle: "Fungura konti yawe",
     loginSubtitle: "Injira kugira ngo ubike ahantu kandi ucunge konti yawe.",
     signupSubtitle: "Fungura konti utangire gukoresha Ndangira.",
+    otherBusinessType: "Ubucuruzi ni ubuhe?",
+    otherBusinessTypePlaceholder: "Urugero: Kudoda, amazi cyangwa kwita ku bana",
+    accountTypeLabel: "Ubwoko bwa konti",
+    personalAccount: "Umuntu ku giti cye",
+    businessAccount: "Ubucuruzi",
     name: "Amazina yawe",
     email: "Imeyili",
     password: "Ijambo ry'ibanga",

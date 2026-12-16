@@ -1,11 +1,19 @@
 import { model, models, Schema, type Model } from "mongoose";
-import type { BusinessCategory, City } from "@/lib/businesses";
+import {
+  businessAvatars,
+  type BusinessAvatarId,
+  type BusinessCategory,
+  type City,
+} from "@/lib/businesses";
+
+export type BusinessImageMimeType = "image/jpeg" | "image/png" | "image/webp";
 
 export type BusinessRecord = {
   name: string;
   category: BusinessCategory;
   city: City;
-  neighborhood: string;
+  businessAvatarId?: BusinessAvatarId;
+  neighborhood?: string;
   description: string;
   image: string;
   phone: string;
@@ -14,6 +22,10 @@ export type BusinessRecord = {
   rating: number;
   reviewCount: number;
   status: "active";
+  businessImageData?: Buffer;
+  businessImageContentType?: BusinessImageMimeType;
+  rdbCertificateData?: Buffer;
+  rdbCertificateContentType?: string;
   location: {
     type: "Point";
     coordinates: [number, number];
@@ -28,16 +40,33 @@ const businessSchema = new Schema<BusinessRecord>(
       enum: ["Restaurant", "Cafe", "Stay", "Wellness", "Essentials"],
       required: true,
     },
-    city: { type: String, enum: ["Kigali", "Musanze", "Huye"], required: true },
-    neighborhood: { type: String, required: true, trim: true, maxlength: 80 },
+    city: { type: String, required: true, trim: true, maxlength: 80 },
+    businessAvatarId: {
+      type: String,
+      enum: businessAvatars.map((avatar) => avatar.id),
+      default: "ecommerce",
+    },
+    neighborhood: { type: String, trim: true, maxlength: 80 },
     description: { type: String, required: true, trim: true, maxlength: 300 },
     image: { type: String, required: true },
+    businessImageData: { type: Buffer, select: false },
+    businessImageContentType: {
+      type: String,
+      enum: ["image/jpeg", "image/png", "image/webp"],
+      select: false,
+    },
     phone: { type: String, required: true, trim: true, maxlength: 30 },
     hours: { type: String, required: true, trim: true, maxlength: 80 },
     price: { type: String, required: true, trim: true, maxlength: 50 },
     rating: { type: Number, default: 0 },
     reviewCount: { type: Number, default: 0 },
     status: { type: String, enum: ["active"], default: "active" },
+    rdbCertificateData: { type: Buffer, select: false },
+    rdbCertificateContentType: {
+      type: String,
+      enum: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+      select: false,
+    },
     location: {
       type: {
         type: String,
@@ -51,6 +80,21 @@ const businessSchema = new Schema<BusinessRecord>(
 );
 
 businessSchema.index({ location: "2dsphere" });
+
+const existingBusinessModel = models.Business as Model<BusinessRecord> | undefined;
+const existingAvatarEnum = existingBusinessModel?.schema.path("businessAvatarId")?.options.enum;
+const hasOutdatedSchema =
+  existingBusinessModel &&
+  (existingBusinessModel.schema.path("city")?.options.enum !== undefined ||
+    existingBusinessModel.schema.path("neighborhood")?.options.required === true ||
+    !existingBusinessModel.schema.path("businessImageData") ||
+    !existingBusinessModel.schema.path("businessImageContentType") ||
+    !Array.isArray(existingAvatarEnum) ||
+    !businessAvatars.every((avatar) => existingAvatarEnum.includes(avatar.id)));
+
+if (process.env.NODE_ENV === "development" && hasOutdatedSchema) {
+  delete models.Business;
+}
 
 export const BusinessModel =
   (models.Business as Model<BusinessRecord> | undefined) ??

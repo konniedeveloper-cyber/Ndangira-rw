@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import type { Types } from "mongoose";
+import { isBusinessAvatarId } from "@/lib/businesses";
 import { connectToDatabase } from "@/lib/mongodb";
 import { SessionModel } from "@/models/Session";
 import { UserModel } from "@/models/User";
@@ -84,13 +85,22 @@ export async function getCurrentUser() {
     .exec();
   if (!session) return null;
 
-  const user = await UserModel.findById(session.userId).select("name email").lean().exec();
+  const user = await UserModel.findById(session.userId)
+    .select("name email accountType businessAvatarId otherBusinessType")
+    .lean()
+    .exec();
   if (!user) return null;
 
   return {
     id: String(user._id),
     name: user.name,
     email: user.email,
+    accountType: user.accountType === "business" ? "business" : "personal",
+    businessAvatarId: isBusinessAvatarId(user.businessAvatarId)
+      ? user.businessAvatarId
+      : undefined,
+    otherBusinessType:
+      typeof user.otherBusinessType === "string" ? user.otherBusinessType : undefined,
   };
 }
 
