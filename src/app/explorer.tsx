@@ -1258,7 +1258,7 @@ export function Explorer() {
   }
 
   function openListingForm(kind: ListingFormKind = "business") {
-    if (kind === "business" && !authUser) {
+    if (!authUser) {
       setAuthMode("login");
       setAuthError("AUTH_REQUIRED");
       setIsAuthOpen(true);
@@ -1540,6 +1540,16 @@ export function Explorer() {
             <button className={styles.ownerButton} onClick={() => openListingForm("business")}>
               <Icon name="pushpin" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
             </button>
+            {discoveryMode === "assets" && (
+              <button
+                type="button"
+                className={styles.ownerButton}
+                onClick={() => openListingForm("asset")}
+              >
+                <Icon name="pushpin" size={16} />
+                <span className={styles.ownerButtonLabel}>{t.postAsset}</span>
+              </button>
+            )}
             <button
               className={styles.avatar}
               type="button"
@@ -1851,15 +1861,6 @@ export function Explorer() {
               <Icon name="tag" size={17} />
               <span>{t.forSaleMode}</span>
             </button>
-            {discoveryMode === "assets" && (
-              <button
-                className={styles.postAssetButton}
-                onClick={() => openListingForm("asset")}
-              >
-                <Icon name="plus" size={14} />
-                {t.postAsset}
-              </button>
-            )}
           </div>
 
           {discoveryMode === "businesses" ? (

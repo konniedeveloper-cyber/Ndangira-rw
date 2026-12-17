@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { NextResponse } from "next/server";
 import { assetCategories, type AssetCategory, type AssetListing } from "@/lib/assets";
+import { getCurrentUser } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { AssetListingModel } from "@/models/AssetListing";
 import type { BusinessImageMimeType } from "@/models/Business";
@@ -143,6 +144,17 @@ export async function POST(request: Request) {
     );
   }
 
+  let currentUser: Awaited<ReturnType<typeof getCurrentUser>>;
+  try {
+    currentUser = await getCurrentUser();
+  } catch (error) {
+    console.error("Could not verify the account for an asset listing.", error);
+    return NextResponse.json({ error: "AUTH_UNAVAILABLE" }, { status: 503 });
+  }
+  if (!currentUser) {
+    return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
+  }
+
   let payload: FormData;
   let assetImage: { data: Buffer; contentType: BusinessImageMimeType };
   try {
@@ -212,6 +224,7 @@ export async function POST(request: Request) {
   try {
     await connectToDatabase();
     const asset = await AssetListingModel.create({
+      ownerId: currentUser.id,
       title,
       category,
       ...(category === "Other" && customCategory ? { customCategory } : {}),
