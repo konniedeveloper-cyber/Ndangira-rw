@@ -1024,10 +1024,10 @@ export function Explorer() {
 
     if (userLocation) {
       const locationIcon = leaflet.divIcon({
-        className: styles.osmMarkerWrapper,
-        html: `<span class="${styles.userLocationBadge}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><path d="M5 21a7 7 0 0 1 14 0" /></svg></span>`,
-        iconSize: [40, 40],
-        iconAnchor: [20, 20],
+        className: `${styles.osmMarkerWrapper} ${styles.userLocationMarkerWrapper}`,
+        html: `<span class="${styles.userLocationMapRing}" aria-hidden="true"></span>`,
+        iconSize: [48, 48],
+        iconAnchor: [24, 24],
       });
       const locationMarker = leaflet.marker(
         [userLocation.lat, userLocation.lng],
@@ -1035,6 +1035,7 @@ export function Explorer() {
           icon: locationIcon,
           title: t.youAreHere,
           alt: t.youAreHere,
+          interactive: false,
           zIndexOffset: 1000,
         },
       );
