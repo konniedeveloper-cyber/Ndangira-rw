@@ -1494,7 +1494,7 @@ export function Explorer() {
               <Icon name={theme === "light" ? "moon" : "sun"} size={16} />
             </button>
             <button className={styles.ownerButton} onClick={() => openListingForm("business")}>
-              <Icon name="plus" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
+              <Icon name="pin" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
             </button>
             <button
               className={styles.avatar}
