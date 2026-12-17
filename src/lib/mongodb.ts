@@ -26,7 +26,9 @@ export async function connectToDatabase() {
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(uri).then((connection) => connection);
+    cached.promise = mongoose
+      .connect(uri, { dbName: "Ndangira" })
+      .then((connection) => connection);
   }
 
   try {
