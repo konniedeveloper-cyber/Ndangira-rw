@@ -2505,19 +2505,67 @@
   color: #245c3e;
 }
 
-.businessImageField > span,
-.rdbCertificateField > span {
+.listingForm label.fileDropZone {
+  gap: 8px;
+  border: 1px dashed #cbd9ce;
+  border-radius: 9px;
+  background: #f8fbf8;
+  padding: 12px;
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.fileDropZone:hover,
+.fileDropZone:focus-within,
+.fileDropZoneActive {
+  border-color: #78a487;
+  background: #f1f8f2;
+  box-shadow: 0 0 0 3px #edf5ee;
+}
+
+.fileDropTitle {
+  color: #42584a;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.fileDropPrompt {
+  color: #687a6e;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.listingForm input.fileDropInput {
+  min-height: 39px;
+  padding: 6px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.fileDropInput::file-selector-button {
+  min-height: 27px;
+  margin-right: 9px;
+  border: 1px solid #d6e2d8;
+  border-radius: 5px;
+  background: #fff;
+  color: #42634d;
+  cursor: pointer;
+  font: inherit;
+  padding: 0 9px;
+}
+
+.fileDropHint {
   color: #929c95;
   font-size: 9px;
   font-weight: 400;
   line-height: 1.5;
 }
 
-.listingForm .businessImageField input[type="file"],
-.listingForm .rdbCertificateField input[type="file"] {
-  min-height: 39px;
-  padding: 6px;
+.fileDropError {
+  color: #a44135;
   font-size: 10px;
+  font-weight: 550;
 }
 
 .businessLocationPicker {
@@ -3235,9 +3283,31 @@
   color: #c1edce;
 }
 
-.darkTheme .businessImageField > span,
-.darkTheme .rdbCertificateField > span {
+.darkTheme .fileDropPrompt,
+.darkTheme .fileDropHint {
   color: #9caaa0;
+}
+
+.darkTheme .fileDropTitle {
+  color: #c1d0c5;
+}
+
+.darkTheme .listingForm label.fileDropZone {
+  border-color: #46594a;
+  background: #1c2920;
+}
+
+.darkTheme .fileDropZone:hover,
+.darkTheme .fileDropZone:focus-within,
+.darkTheme .fileDropZoneActive {
+  border-color: #7ab58c;
+  background: #23352a;
+}
+
+.darkTheme .fileDropInput::file-selector-button {
+  border-color: #46594a;
+  background: #29382e;
+  color: #c1edce;
 }
 
 @media (prefers-reduced-motion: reduce) {

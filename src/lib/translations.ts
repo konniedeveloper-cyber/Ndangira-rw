@@ -126,6 +126,8 @@ type TranslationSet = {
   businessAvatarLabels: Record<BusinessAvatarId, string>;
   businessImage: string;
   businessImageHint: string;
+  dropFilePrompt: string;
+  dropFileTypeError: string;
   businessImageRequired: string;
   businessImageTooLarge: string;
   businessImageInvalid: string;
@@ -355,6 +357,8 @@ export const translations: Record<Language, TranslationSet> = {
     },
     businessImage: "Business photo (required)",
     businessImageHint: "Upload a photo for your public listing. JPG, PNG or WebP, up to 3 MB.",
+    dropFilePrompt: "Drop a file here, or choose one below.",
+    dropFileTypeError: "That file type isn’t supported. Choose a supported file.",
     businessImageRequired: "Choose a business photo before submitting your listing.",
     businessImageTooLarge: "The business photo must be 3 MB or smaller.",
     businessImageInvalid: "Upload a valid JPG, PNG or WebP photo.",
@@ -590,6 +594,8 @@ export const translations: Record<Language, TranslationSet> = {
     },
     businessImage: "Ifoto y'ubucuruzi (irakenewe)",
     businessImageHint: "Shyiraho ifoto igaragara ku rutonde rusange. JPG, PNG cyangwa WebP, kugeza kuri 3 MB.",
+    dropFilePrompt: "Rekura dosiye hano cyangwa uhitemo iyo hasi.",
+    dropFileTypeError: "Ubwoko bw'iyi dosiye ntibwemerewe. Hitamo dosiye yemewe.",
     businessImageRequired: "Hitamo ifoto y'ubucuruzi mbere yo kohereza.",
     businessImageTooLarge: "Ifoto y'ubucuruzi ntigomba kurenza 3 MB.",
     businessImageInvalid: "Shyiraho ifoto yemewe ya JPG, PNG cyangwa WebP.",

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type DragEvent as ReactDragEvent,
+  type FormEvent,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type * as Leaflet from "leaflet";
@@ -85,6 +93,90 @@ const cityCenters = {
   Musanze: { center: { lat: -1.4998, lng: 29.6341 }, zoom: 13 },
   Huye: { center: { lat: -2.5967, lng: 29.7394 }, zoom: 13 },
 };
+
+function fileMatchesAccept(file: File, accept: string) {
+  const fileName = file.name.toLowerCase();
+  const mimeType = file.type.toLowerCase();
+  return accept.split(",").some((acceptedType) => {
+    const type = acceptedType.trim().toLowerCase();
+    if (type.startsWith(".")) return fileName.endsWith(type);
+    if (type.endsWith("/*")) return mimeType.startsWith(type.slice(0, -1));
+    return mimeType === type;
+  });
+}
+
+function FileDropField({
+  name,
+  label,
+  hint,
+  accept,
+  required = false,
+  dropPrompt,
+  invalidFileMessage,
+}: {
+  name: string;
+  label: string;
+  hint: string;
+  accept: string;
+  required?: boolean;
+  dropPrompt: string;
+  invalidFileMessage: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [fileName, setFileName] = useState("");
+  const [dropError, setDropError] = useState("");
+
+  function handleDrop(event: ReactDragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    const file = event.dataTransfer.files.item(0);
+    if (!file) return;
+    if (!fileMatchesAccept(file, accept)) {
+      setDropError(invalidFileMessage);
+      return;
+    }
+
+    const input = inputRef.current;
+    if (!input) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    setFileName(file.name);
+    setDropError("");
+  }
+
+  return (
+    <label
+      className={`${styles.fileDropZone} ${isDragging ? styles.fileDropZoneActive : ""}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={handleDrop}
+    >
+      <span className={styles.fileDropTitle}>{label}</span>
+      <span className={styles.fileDropPrompt} aria-live="polite">
+        {fileName || dropPrompt}
+      </span>
+      <input
+        ref={inputRef}
+        className={styles.fileDropInput}
+        name={name}
+        type="file"
+        accept={accept}
+        required={required}
+        onChange={(event) => {
+          setFileName(event.currentTarget.files?.[0]?.name ?? "");
+          setDropError("");
+        }}
+      />
+      {dropError && <span className={styles.fileDropError} role="alert">{dropError}</span>}
+      <span className={styles.fileDropHint}>{hint}</span>
+    </label>
+  );
+}
 
 function cityCenterFor(city: string) {
   return Object.prototype.hasOwnProperty.call(cityCenters, city)
@@ -2492,16 +2584,15 @@ export function Explorer() {
                       />
                     </label>
                   </div>
-                  <label className={styles.businessImageField}>
-                    {t.assetPhoto}
-                    <input
-                      name="assetImage"
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                      required
-                    />
-                    <span>{t.assetPhotoHint}</span>
-                  </label>
+                  <FileDropField
+                    name="assetImage"
+                    label={t.assetPhoto}
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    required
+                    hint={t.assetPhotoHint}
+                    dropPrompt={t.dropFilePrompt}
+                    invalidFileMessage={t.dropFileTypeError}
+                  />
                   <label className={styles.publicPhoneConsentField}>
                     <input name="displayPhonePublicly" type="checkbox" required />
                     <span>{t.publicPhoneConsent}</span>
@@ -2574,25 +2665,23 @@ export function Explorer() {
                     {t.openingHours}
                     <input name="hours" required maxLength={80} placeholder={language === "en" ? "e.g. Open until 9 PM" : "Urugero: Hafunga saa tatu z'ijoro"} />
                   </label>
-                  <label className={styles.businessImageField}>
-                    {t.businessImage}
-                    <input
-                      name="businessImage"
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                      required
-                    />
-                    <span>{t.businessImageHint}</span>
-                  </label>
-                  <label className={styles.rdbCertificateField}>
-                    {t.rdbCertificate}
-                    <input
-                      name="rdbCertificate"
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                    />
-                    <span>{t.rdbCertificateHint}</span>
-                  </label>
+                  <FileDropField
+                    name="businessImage"
+                    label={t.businessImage}
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    required
+                    hint={t.businessImageHint}
+                    dropPrompt={t.dropFilePrompt}
+                    invalidFileMessage={t.dropFileTypeError}
+                  />
+                  <FileDropField
+                    name="rdbCertificate"
+                    label={t.rdbCertificate}
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                    hint={t.rdbCertificateHint}
+                    dropPrompt={t.dropFilePrompt}
+                    invalidFileMessage={t.dropFileTypeError}
+                  />
                 </>
               )}
               <div className={styles.businessLocationPicker}>
