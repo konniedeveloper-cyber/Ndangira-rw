@@ -184,6 +184,29 @@ type TranslationSet = {
   loginSuccess: string;
   signupSuccess: string;
   logoutSuccess: string;
+  adminDashboard: string;
+  adminDashboardTitle: string;
+  adminDashboardSubtitle: string;
+  backToExplore: string;
+  dashboardUsers: string;
+  dashboardBusinesses: string;
+  dashboardAssets: string;
+  dashboardLatestBusinesses: string;
+  dashboardBusiness: string;
+  dashboardCategory: string;
+  dashboardCity: string;
+  dashboardOwner: string;
+  dashboardNoOwner: string;
+  dashboardNoBusinesses: string;
+  dashboardLoading: string;
+  dashboardError: string;
+  deleteBusiness: string;
+  deletingBusiness: string;
+  confirmDeleteBusiness: string;
+  businessDeleteSuccess: string;
+  businessDeleteNotFound: string;
+  businessDeleteUnavailable: string;
+  signInToListBusiness: string;
   authValidationError: string;
   emailInUseError: string;
   invalidCredentialsError: string;
@@ -390,6 +413,29 @@ export const translations: Record<Language, TranslationSet> = {
     loginSuccess: "You’re signed in.",
     signupSuccess: "Your account has been created.",
     logoutSuccess: "You’ve been signed out.",
+    adminDashboard: "Admin dashboard",
+    adminDashboardTitle: "Admin dashboard",
+    adminDashboardSubtitle: "Monitor accounts and listings across Ndangira.",
+    backToExplore: "Back to explore",
+    dashboardUsers: "Registered users",
+    dashboardBusinesses: "Active businesses",
+    dashboardAssets: "Active assets",
+    dashboardLatestBusinesses: "Business listings",
+    dashboardBusiness: "Business",
+    dashboardCategory: "Category",
+    dashboardCity: "City",
+    dashboardOwner: "Owner",
+    dashboardNoOwner: "No owner assigned",
+    dashboardNoBusinesses: "No business listings yet.",
+    dashboardLoading: "Loading dashboard…",
+    dashboardError: "Could not load the dashboard. Try again.",
+    deleteBusiness: "Delete",
+    deletingBusiness: "Deleting…",
+    confirmDeleteBusiness: 'Delete "{name}"? This cannot be undone.',
+    businessDeleteSuccess: "Business listing deleted.",
+    businessDeleteNotFound: "This listing is no longer available or you cannot delete it.",
+    businessDeleteUnavailable: "Could not delete the business listing. Try again.",
+    signInToListBusiness: "Sign in to add a business listing.",
     authValidationError: "Check your details. Passwords must be at least 10 characters.",
     emailInUseError: "An account with that email already exists. Try logging in.",
     invalidCredentialsError: "Email or password is incorrect.",
@@ -602,6 +648,29 @@ export const translations: Record<Language, TranslationSet> = {
     loginSuccess: "Winjiye neza.",
     signupSuccess: "Konti yawe yafunguwe.",
     logoutSuccess: "Wasohotse neza.",
+    adminDashboard: "Imbonerahamwe y'ubuyobozi",
+    adminDashboardTitle: "Ubuyobozi",
+    adminDashboardSubtitle: "Kurikirana konti n'amatangazo bya Ndangira.",
+    backToExplore: "Subira ku gushakisha",
+    dashboardUsers: "Abakoresha biyandikishije",
+    dashboardBusinesses: "Ubucuruzi bukora",
+    dashboardAssets: "Ibyagurishwa bikora",
+    dashboardLatestBusinesses: "Amatangazo y'ubucuruzi",
+    dashboardBusiness: "Ubucuruzi",
+    dashboardCategory: "Icyiciro",
+    dashboardCity: "Umujyi",
+    dashboardOwner: "Nyirabwo",
+    dashboardNoOwner: "Nta nyirabwo ugaragajwe",
+    dashboardNoBusinesses: "Nta matangazo y'ubucuruzi arahari.",
+    dashboardLoading: "Turimo gufungura ubuyobozi…",
+    dashboardError: "Ntibyashobotse gufungura ubuyobozi. Ongera ugerageze.",
+    deleteBusiness: "Siba",
+    deletingBusiness: "Birimo gusibwa…",
+    confirmDeleteBusiness: 'Siba "{name}"? Ntibishobora gusubirwaho.',
+    businessDeleteSuccess: "Itangazo ry'ubucuruzi ryasibwe.",
+    businessDeleteNotFound: "Iri tangazo ntirikiboneka cyangwa ntushobora kurisiba.",
+    businessDeleteUnavailable: "Ntibyashobotse gusiba itangazo. Ongera ugerageze.",
+    signInToListBusiness: "Injira kugira ngo wongereho itangazo ry'ubucuruzi.",
     authValidationError: "Reba amakuru yawe. Ijambo ry'ibanga rigomba kugira inyuguti nibura 10.",
     emailInUseError: "Konti ikoresha iyi meyili isanzwe ihari. Gerageza kwinjira.",
     invalidCredentialsError: "Imeyili cyangwa ijambo ry'ibanga si byo.",

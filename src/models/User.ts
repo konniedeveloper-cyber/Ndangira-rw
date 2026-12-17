@@ -5,6 +5,7 @@ export type UserRecord = {
   name: string;
   email: string;
   passwordHash: string;
+  role: "user" | "admin";
   accountType: "personal" | "business";
   businessAvatarId?: BusinessAvatarId;
   otherBusinessType?: string;
@@ -22,6 +23,7 @@ const userSchema = new Schema<UserRecord>(
       unique: true,
     },
     passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ["user", "admin"], default: "user", required: true },
     accountType: {
       type: String,
       enum: ["personal", "business"],
@@ -42,6 +44,7 @@ const existingAvatarEnum = existingUserModel?.schema.path("businessAvatarId")?.o
 const hasOutdatedUserSchema =
   existingUserModel &&
   (!existingUserModel.schema.path("accountType") ||
+    !existingUserModel.schema.path("role") ||
     !existingUserModel.schema.path("otherBusinessType") ||
     !Array.isArray(existingAvatarEnum) ||
     !businessAvatars.every((avatar) => existingAvatarEnum.includes(avatar.id)));

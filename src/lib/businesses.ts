@@ -30,6 +30,7 @@ export function isBusinessAvatarId(value: unknown): value is BusinessAvatarId {
 
 export type Business = {
   id: string;
+  isOwner?: boolean;
   name: string;
   category: BusinessCategory;
   customCategory?: string;

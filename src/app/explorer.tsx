@@ -33,6 +33,7 @@ type AuthUser = {
   id: string;
   name: string;
   email: string;
+  role: "user" | "admin";
   accountType: AccountType;
   businessAvatarId?: BusinessAvatarId;
   otherBusinessType?: string;
@@ -98,12 +99,14 @@ function Icon({
   name:
     | "search"
     | "pin"
+    | "pushpin"
     | "bookmark"
     | "locate"
     | "layers"
     | "arrow"
     | "plus"
     | "close"
+    | "trash"
     | "coffee"
     | "bed"
     | "food"
@@ -137,6 +140,8 @@ function Icon({
       return <svg {...common}><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.2 4.2" /></svg>;
     case "pin":
       return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+    case "pushpin":
+      return <svg {...common} fill="currentColor" stroke="none"><path d="M17.3 2.2a3.8 3.8 0 0 1 4.5 4.5l-2 2 1.3 3.3-3.3 3.3-3.3-1.3-8.9 8.9a1.5 1.5 0 0 1-2.1-2.1l8.9-8.9-1.3-3.3 3.3-3.3 3.3 1.3 2-2a3.7 3.7 0 0 1-.4-2.4Z" /></svg>;
     case "locate":
       return <svg {...common}><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="1.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>;
     case "layers":
@@ -149,6 +154,8 @@ function Icon({
       return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>;
     case "close":
       return <svg {...common}><path d="m18 6-12 12M6 6l12 12" /></svg>;
+    case "trash":
+      return <svg {...common}><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" /></svg>;
     case "coffee":
       return <svg {...common}><path d="M4 8h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8ZM17 10h2a2 2 0 1 1 0 4h-2M7 3v2M12 3v2" /></svg>;
     case "bed":
@@ -341,6 +348,7 @@ export function Explorer() {
   const [isBusinessesLoading, setIsBusinessesLoading] = useState(true);
   const [isAssetsLoading, setIsAssetsLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [deletingBusinessId, setDeletingBusinessId] = useState("");
   const [isListingOpen, setIsListingOpen] = useState(false);
   const [listingFormKind, setListingFormKind] = useState<ListingFormKind>("business");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1014,6 +1022,10 @@ export function Explorer() {
     if (message === "INVALID_RDB_CERTIFICATE") return t.rdbCertificateInvalid;
     if (message === "INVALID_BUSINESS_FORM") return t.formValidationError;
     if (message === "BUSINESS_SCHEMA_OUT_OF_DATE") return t.businessSchemaError;
+    if (message === "AUTH_REQUIRED") return t.signInToListBusiness;
+    if (message === "BUSINESS_NOT_FOUND") return t.businessDeleteNotFound;
+    if (message === "BUSINESS_DELETE_UNAVAILABLE") return t.businessDeleteUnavailable;
+    if (message === "BUSINESS_DATABASE_UNAVAILABLE") return t.businessDeleteUnavailable;
     if (message === "INVALID_ASSET_FORM" || message === "INVALID_ASSET_DETAILS") {
       return t.formValidationError;
     }
@@ -1031,6 +1043,8 @@ export function Explorer() {
     if (message === "EMAIL_IN_USE") return t.emailInUseError;
     if (message === "INVALID_CREDENTIALS") return t.invalidCredentialsError;
     if (message === "AUTH_UNAVAILABLE") return t.authUnavailableError;
+    if (message === "ADMIN_DASHBOARD_UNAVAILABLE") return t.dashboardError;
+    if (message === "ADMIN_REQUIRED") return t.dashboardError;
     if (language === "en") return message;
     if (message.includes("MONGODB_URI")) return t.databaseSetupError;
     if (message.includes("required details") || message.includes("valid location")) {
@@ -1047,6 +1061,7 @@ export function Explorer() {
     if (message === "LOGIN_SUCCESS") return t.loginSuccess;
     if (message === "SIGNUP_SUCCESS") return t.signupSuccess;
     if (message === "LOGOUT_SUCCESS") return t.logoutSuccess;
+    if (message === "BUSINESS_DELETE_SUCCESS") return t.businessDeleteSuccess;
     return localizedError(message);
   }
 
@@ -1243,6 +1258,13 @@ export function Explorer() {
   }
 
   function openListingForm(kind: ListingFormKind = "business") {
+    if (kind === "business" && !authUser) {
+      setAuthMode("login");
+      setAuthError("AUTH_REQUIRED");
+      setIsAuthOpen(true);
+      return;
+    }
+
     setListingFormKind(kind);
     setBusinessCategory("Restaurant");
     setAssetCategory("Motorcycle");
@@ -1355,6 +1377,28 @@ export function Explorer() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function deleteBusiness(business: Business) {
+    if (!window.confirm(t.confirmDeleteBusiness.replace("{name}", business.name))) return;
+
+    setDeletingBusinessId(business.id);
+    setNotice("");
+    try {
+      const response = await fetch(`/api/businesses/${business.id}`, { method: "DELETE" });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(data.error ?? "BUSINESS_DELETE_UNAVAILABLE");
+      }
+
+      setBusinesses((current) => current.filter((entry) => entry.id !== business.id));
+      setSelectedId((current) => (current === business.id ? "" : current));
+      setNotice("BUSINESS_DELETE_SUCCESS");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "BUSINESS_DELETE_UNAVAILABLE");
+    } finally {
+      setDeletingBusinessId("");
     }
   }
 
@@ -1494,7 +1538,7 @@ export function Explorer() {
               <Icon name={theme === "light" ? "moon" : "sun"} size={16} />
             </button>
             <button className={styles.ownerButton} onClick={() => openListingForm("business")}>
-              <Icon name="pin" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
+              <Icon name="pushpin" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
             </button>
             <button
               className={styles.avatar}
@@ -1533,6 +1577,16 @@ export function Explorer() {
                   <span>{authUser.email}</span>
                   {authUser.otherBusinessType && <span>{authUser.otherBusinessType}</span>}
                 </div>
+                {authUser.role === "admin" && (
+                  <Link
+                    href="/admin"
+                    role="menuitem"
+                    onClick={() => setAccountMenuOpen(false)}
+                  >
+                    <Icon name="layers" size={16} />
+                    {t.adminDashboard}
+                  </Link>
+                )}
                 <button role="menuitem" type="button" onClick={logout} disabled={isLoggingOut}>
                   <Icon name="logout" size={16} />
                   {isLoggingOut ? t.loggingOut : t.logout}
@@ -1996,6 +2050,23 @@ export function Explorer() {
                           <a href={`tel:${business.phone.replace(/\s/g, "")}`} onClick={(event) => event.stopPropagation()}>
                             <Icon name="phone" size={13} /> {t.call}
                           </a>
+                          {(business.isOwner || authUser?.role === "admin") && (
+                            <button
+                              type="button"
+                              className={styles.deleteBusinessButton}
+                              disabled={deletingBusinessId === business.id}
+                              aria-label={`${t.deleteBusiness}: ${business.name}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void deleteBusiness(business);
+                              }}
+                            >
+                              <Icon name="trash" size={13} />
+                              {deletingBusinessId === business.id
+                                ? t.deletingBusiness
+                                : t.deleteBusiness}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </article>

@@ -1,0 +1,266 @@
+.adminPage {
+  min-height: 100vh;
+  background: #f5f8f4;
+  color: #26382c;
+  padding: 24px max(22px, calc((100vw - 1120px) / 2)) 64px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #e4eae3;
+  padding-bottom: 18px;
+}
+
+.backLink {
+  color: #326044;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: #173d28;
+}
+
+.brand {
+  color: #31593d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.brand span {
+  color: #839087;
+  font-size: 9px;
+}
+
+.intro {
+  padding: 54px 0 30px;
+}
+
+.eyebrow {
+  color: #64826b;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.intro h1 {
+  margin: 8px 0;
+  color: #24352a;
+  font-size: clamp(30px, 5vw, 46px);
+  letter-spacing: -1.5px;
+}
+
+.intro p {
+  margin: 0;
+  color: #718076;
+  font-size: 14px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.statCard {
+  display: grid;
+  gap: 13px;
+  border: 1px solid #e5ebe3;
+  border-radius: 12px;
+  background: #fff;
+  padding: 20px;
+}
+
+.statCard span {
+  color: #728078;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.statCard strong {
+  color: #264d33;
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+
+.listingsSection {
+  overflow: hidden;
+  border: 1px solid #e5ebe3;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.listingsHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 21px 22px;
+}
+
+.listingsHeading h2 {
+  margin: 5px 0 0;
+  color: #2d3e33;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+
+.totalCount {
+  color: #708077;
+  font-size: 12px;
+}
+
+.tableScroller {
+  overflow-x: auto;
+}
+
+.tableScroller table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tableScroller th,
+.tableScroller td {
+  border-top: 1px solid #edf0ec;
+  padding: 13px 18px;
+  vertical-align: middle;
+}
+
+.tableScroller th {
+  background: #f8faf7;
+  color: #718078;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.tableScroller td {
+  color: #536258;
+  font-size: 12px;
+}
+
+.businessName {
+  color: #2b3d31 !important;
+  font-weight: 700;
+}
+
+.ownerDetails {
+  display: grid;
+  gap: 3px;
+}
+
+.ownerDetails strong {
+  color: #35473b;
+  font-size: 11px;
+}
+
+.ownerDetails span {
+  color: #839087;
+  font-size: 10px;
+}
+
+.deleteButton {
+  min-height: 31px;
+  border: 1px solid #f0d7d2;
+  border-radius: 6px;
+  background: #fff7f5;
+  color: #a53d33;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 0 10px;
+}
+
+.deleteButton:hover {
+  border-color: #e8bcb5;
+  background: #fff0ed;
+}
+
+.deleteButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.emptyState,
+.loading,
+.successNotice,
+.errorNotice {
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 13px 16px;
+}
+
+.emptyState {
+  margin: 0;
+  border-top: 1px solid #edf0ec;
+  color: #718078;
+}
+
+.loading {
+  color: #536258;
+}
+
+.successNotice {
+  border: 1px solid #d5e8d8;
+  background: #eff8f0;
+  color: #316145;
+}
+
+.errorNotice {
+  border: 1px solid #f0d7d2;
+  background: #fff5f3;
+  color: #a53d33;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 680px) {
+  .adminPage {
+    padding: 18px 16px 40px;
+  }
+
+  .intro {
+    padding-top: 38px;
+  }
+
+  .statsGrid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .statCard {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .statCard strong {
+    font-size: 25px;
+  }
+
+  .listingsHeading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 18px 16px;
+  }
+}

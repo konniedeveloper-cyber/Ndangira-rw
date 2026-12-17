@@ -7,6 +7,7 @@ import {
   type BusinessCategory,
   type City,
 } from "@/lib/businesses";
+import { getCurrentUser } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { BusinessModel, type BusinessImageMimeType } from "@/models/Business";
 
@@ -101,6 +102,7 @@ function boundedText(value: unknown, maximum: number) {
 
 function serializeBusiness(business: {
   _id: unknown;
+  ownerId?: unknown;
   name: string;
   category: BusinessCategory;
   customCategory?: string;
@@ -115,9 +117,10 @@ function serializeBusiness(business: {
   price: string;
   phone: string;
   location: { coordinates: number[] };
-}) {
+}, viewerId?: string) {
   return {
     id: String(business._id),
+    isOwner: Boolean(viewerId && business.ownerId && String(business.ownerId) === viewerId),
     name: business.name,
     category: business.category,
     ...(business.category === "Other" && business.customCategory
@@ -153,6 +156,7 @@ export async function GET() {
 
   try {
     await connectToDatabase();
+    const currentUser = await getCurrentUser();
     const records = await BusinessModel.find({ status: "active" })
       .sort({ rating: -1, name: 1 })
       .lean()
@@ -166,7 +170,7 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      businesses: records.map(serializeBusiness),
+      businesses: records.map((business) => serializeBusiness(business, currentUser?.id)),
       source: "mongodb",
     });
   } catch (error) {
@@ -184,6 +188,17 @@ export async function POST(request: Request) {
       { error: "Add MONGODB_URI to .env.local to publish a business listing." },
       { status: 503 },
     );
+  }
+
+  let currentUser: Awaited<ReturnType<typeof getCurrentUser>>;
+  try {
+    currentUser = await getCurrentUser();
+  } catch (error) {
+    console.error("Could not verify the account for a business listing.", error);
+    return NextResponse.json({ error: "AUTH_UNAVAILABLE" }, { status: 503 });
+  }
+  if (!currentUser) {
+    return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
   }
 
   let payload: unknown;
@@ -309,6 +324,7 @@ export async function POST(request: Request) {
   try {
     await connectToDatabase();
     const business = await BusinessModel.create({
+      ownerId: currentUser.id,
       name,
       category,
       ...(category === "Other" && customCategory ? { customCategory } : {}),
@@ -334,7 +350,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(
-      { business: serializeBusiness(business.toObject()) },
+      { business: serializeBusiness(business.toObject(), currentUser.id) },
       { status: 201 },
     );
   } catch (error) {

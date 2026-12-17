@@ -429,6 +429,7 @@
   white-space: nowrap;
 }
 
+.accountMenu > a,
 .accountMenu > button {
   display: flex;
   width: 100%;
@@ -444,8 +445,10 @@
   font-size: 11px;
   padding: 0 10px;
   text-align: left;
+  text-decoration: none;
 }
 
+.accountMenu > a:hover,
 .accountMenu > button:hover {
   background: #f1f6f1;
   color: var(--green);
@@ -1520,6 +1523,22 @@
 .cardActions a:hover,
 .cardActions button:hover {
   color: #0c4737;
+}
+
+.cardActions .deleteBusinessButton {
+  color: #a94137;
+}
+
+.cardActions .deleteBusinessButton:hover {
+  color: #7d251e;
+}
+
+.darkTheme .cardActions .deleteBusinessButton {
+  color: #ff9a8f;
+}
+
+.darkTheme .cardActions .deleteBusinessButton:hover {
+  color: #ffc0b7;
 }
 
 .emptyState {
@@ -3566,10 +3585,12 @@
   color: #a0afa5;
 }
 
+.darkTheme .accountMenu > a,
 .darkTheme .accountMenu > button {
   color: #c1d0c5;
 }
 
+.darkTheme .accountMenu > a:hover,
 .darkTheme .accountMenu > button:hover {
   background: #263a2d;
   color: #b6e0c3;

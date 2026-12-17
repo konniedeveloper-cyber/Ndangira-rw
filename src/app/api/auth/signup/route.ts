@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isBusinessAvatarId } from "@/lib/businesses";
-import { createSession, hashPassword } from "@/lib/auth";
+import { createSession, hashPassword, resolveUserRole } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { UserModel } from "@/models/User";
 
@@ -81,6 +81,7 @@ export async function POST(request: Request) {
           id: String(user._id),
           name: user.name,
           email: user.email,
+          role: resolveUserRole(user.role, user.email),
           accountType: user.accountType,
           businessAvatarId: user.businessAvatarId,
           otherBusinessType: user.otherBusinessType,

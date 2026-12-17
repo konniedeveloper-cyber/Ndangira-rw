@@ -1,4 +1,4 @@
-import { model, models, Schema, type Model } from "mongoose";
+import { model, models, Schema, type Model, type Types } from "mongoose";
 import {
   businessAvatars,
   businessCategories,
@@ -10,6 +10,7 @@ import {
 export type BusinessImageMimeType = "image/jpeg" | "image/png" | "image/webp";
 
 export type BusinessRecord = {
+  ownerId?: Types.ObjectId;
   name: string;
   category: BusinessCategory;
   customCategory?: string;
@@ -36,6 +37,7 @@ export type BusinessRecord = {
 
 const businessSchema = new Schema<BusinessRecord>(
   {
+    ownerId: { type: Schema.Types.ObjectId, ref: "User" },
     name: { type: String, required: true, trim: true, maxlength: 100 },
     category: {
       type: String,
@@ -91,6 +93,7 @@ const hasOutdatedSchema =
   existingBusinessModel &&
   (existingBusinessModel.schema.path("city")?.options.enum !== undefined ||
     existingBusinessModel.schema.path("neighborhood")?.options.required === true ||
+    !existingBusinessModel.schema.path("ownerId") ||
     !existingBusinessModel.schema.path("customCategory") ||
     !existingBusinessModel.schema.path("businessImageData") ||
     !existingBusinessModel.schema.path("businessImageContentType") ||

@@ -6,9 +6,22 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { SessionModel } from "@/models/Session";
 import { UserModel } from "@/models/User";
 
+export type UserRole = "user" | "admin";
+
 const sessionCookieName = "ndangira_session";
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const passwordKeyLength = 64;
+
+export function resolveUserRole(role: unknown, email: string): UserRole {
+  const configuredAdmins = (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((configuredEmail) => configuredEmail.trim().toLowerCase())
+    .filter(Boolean);
+
+  return role === "admin" || configuredAdmins.includes(email.toLowerCase())
+    ? "admin"
+    : "user";
+}
 
 function derivePasswordKey(password: string, salt: string) {
   return new Promise<Buffer>((resolve, reject) => {
@@ -86,7 +99,7 @@ export async function getCurrentUser() {
   if (!session) return null;
 
   const user = await UserModel.findById(session.userId)
-    .select("name email accountType businessAvatarId otherBusinessType")
+    .select("name email role accountType businessAvatarId otherBusinessType")
     .lean()
     .exec();
   if (!user) return null;
@@ -95,6 +108,7 @@ export async function getCurrentUser() {
     id: String(user._id),
     name: user.name,
     email: user.email,
+    role: resolveUserRole(user.role, user.email),
     accountType: user.accountType === "business" ? "business" : "personal",
     businessAvatarId: isBusinessAvatarId(user.businessAvatarId)
       ? user.businessAvatarId
