@@ -1632,16 +1632,14 @@ export function Explorer() {
             <button className={styles.ownerButton} onClick={() => openListingForm("business")}>
               <Icon name="pushpin" size={16} /> <span className={styles.ownerButtonLabel}>{t.listYourBusiness}</span>
             </button>
-            {discoveryMode === "assets" && (
-              <button
-                type="button"
-                className={styles.ownerButton}
-                onClick={() => openListingForm("asset")}
-              >
-                <Icon name="pushpin" size={16} />
-                <span className={styles.ownerButtonLabel}>{t.postAsset}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className={styles.ownerButton}
+              onClick={() => openListingForm("asset")}
+            >
+              <Icon name="pushpin" size={16} />
+              <span className={styles.ownerButtonLabel}>{t.postAsset}</span>
+            </button>
             <button
               className={styles.avatar}
               type="button"
