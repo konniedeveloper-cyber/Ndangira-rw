@@ -233,7 +233,7 @@ function Icon({
     case "pin":
       return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
     case "pushpin":
-      return <svg {...common} fill="currentColor" stroke="none"><path d="M17.3 2.2a3.8 3.8 0 0 1 4.5 4.5l-2 2 1.3 3.3-3.3 3.3-3.3-1.3-8.9 8.9a1.5 1.5 0 0 1-2.1-2.1l8.9-8.9-1.3-3.3 3.3-3.3 3.3 1.3 2-2a3.7 3.7 0 0 1-.4-2.4Z" /></svg>;
+      return <svg {...common} viewBox="0 0 16 16" fill="currentColor" stroke="none"><path d="M9.828.722a.5.5 0 0 1 .354.146l4.95 4.95a.5.5 0 0 1-.354.854h-1.232l-.9 2.71a1.5 1.5 0 0 1-.94.94l-2.71.9v1.232a.5.5 0 0 1-.854.354l-4.95-4.95a.5.5 0 0 1 .146-.807l2.487-.994a2 2 0 0 0 1.092-1.092l.994-2.487a.5.5 0 0 1 .807-.146Z" /><path d="m6.5 8.5-4.146 4.147a.5.5 0 0 1-.708-.708L5.793 7.793l.707.707Z" /></svg>;
     case "locate":
       return <svg {...common}><circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="1.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>;
     case "layers":
